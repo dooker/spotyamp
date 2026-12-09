@@ -6,6 +6,8 @@
 #   spotyamp reload    re-apply after editing extension/spotyamp.js (restarts Spotify)
 #   spotyamp off       restore stock Spotify, with no Spicetify changes at all (restarts Spotify)
 #   spotyamp status    show what is active
+#   spotyamp audio-on  macOS 14.4+: install SpotyAmp Audio, the helper for a real spectrum analyser
+#   spotyamp audio-off remove SpotyAmp Audio again
 #
 # Inside Spotify, switch between SpotyAmp and the normal Spotify interface at any time with
 # Ctrl+Alt+W, or with the equalizer-bars button in Spotify's top bar. No restart needed.
@@ -78,7 +80,18 @@ case "${1:-status}" in
     need_spicetify
     spicetify restore
     ;;
+  audio-on)
+    "$HERE/../macos/audio-helper/install.sh"
+    ;;
+  audio-off)
+    "$HERE/../macos/audio-helper/install.sh" remove
+    ;;
   status)
+    if launchctl print "gui/$(id -u)/local.spotyamp.audio" 2>/dev/null | grep -qE '^[[:space:]]*pid = [0-9]+'; then
+      echo "SpotyAmp Audio (real spectrum) is running."
+    elif [ -f "$HOME/Library/LaunchAgents/local.spotyamp.audio.plist" ]; then
+      echo "SpotyAmp Audio is installed but not running: see ~/Library/Logs/spotyamp-audio.log"
+    fi
     need_spicetify
     if grep -q "^extensions.*$EXT" "$(spicetify -c)" && [ -f "$(spicetify path userdata)/Extensions/$EXT" ]; then
       echo "SpotyAmp is installed in Spicetify."
@@ -88,7 +101,7 @@ case "${1:-status}" in
     fi
     ;;
   *)
-    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac

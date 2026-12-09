@@ -11,6 +11,10 @@
 - Pictures for playlists, albums, artists, shows, recently played and search results; the picture panel
   shows the selected item.
 - The equalizer grays out while music plays on another device (it only affects this computer).
+- Real spectrum analyser: the optional **SpotyAmp Audio** helper (macOS 14.4+, `spotyamp audio-on`) taps the
+  Spotify app's own sound and streams a live FFT and waveform to every visualizer. Falls back to the
+  analysis-based spectrum while music plays on another device.
+- The Media Library picture hides while Now Playing shows the cover art, and comes back with lyrics.
 
 ## 0.1.0 (2026-12-09)
 

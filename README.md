@@ -158,6 +158,70 @@ Management list. Switch it on there and open it again. Later it offers **Re-appl
 Spotify update) or **Remove (stock Spotify)**. If you rebuild the app, allow it again: it has a new
 signature.
 
+## Real spectrum analyser (optional, macOS 14.4+)
+
+Out of the box, the spectrum is computed from Spotify's audio analysis of the track (see [Limits](#limits)).
+For a real one, install **SpotyAmp Audio**, a small background helper that listens to the Spotify app's own
+sound and sends SpotyAmp a live FFT and waveform:
+
+1. Install it (it needs the Command Line Tools for `swiftc`: `xcode-select --install`):
+   ```bash
+   spotyamp audio-on
+   ```
+2. Play something **on this computer** with SpotyAmp showing.
+3. When macOS asks to let **SpotyAmp Audio** record system audio, click **Allow**. (Later:
+   **System Settings > Privacy & Security > Screen & System Audio Recording > System Audio Recording Only**.)
+
+The visualizer's footer then says **LIVE AUDIO**, and the main window's analyser, BARS, MIRROR, FIRE and
+SCOPE all follow the actual sound. While music plays on another device (TV, speaker, phone) there is no
+sound on this computer to measure, so SpotyAmp uses the analysis-based spectrum and says so in the footer.
+
+What it does and doesn't do:
+
+- It hears **only the Spotify app**, not other apps or your microphone, and only while SpotyAmp is showing a
+  visualizer and music plays here. It records and stores nothing: only the spectrum leaves it.
+- It only talks to SpotyAmp: it listens on `127.0.0.1:47823` and refuses every page except Spotify's own.
+- It starts at login (`~/Library/LaunchAgents/local.spotyamp.audio.plist`); its log is
+  `~/Library/Logs/spotyamp-audio.log`. Remove it with `spotyamp audio-off`.
+- After `spotyamp audio-on` runs again (for example after an update), macOS may ask for the permission again.
+
+### Should you allow it?
+
+It's your choice, and SpotyAmp works either way.
+
+| | **Allow** | **Don't allow** (or don't install the helper) |
+|---|---|---|
+| Spectrum, BARS, MIRROR, FIRE | follow the real sound, frame by frame | follow Spotify's analysis of the track: in time with the music, but smoother and less exact |
+| SCOPE | the real waveform | a drawn wave that moves with the loudness |
+| Podcasts, local files | live like music | a generic animation |
+| What runs on your Mac | one small background app, idle unless SpotyAmp is listening | nothing extra |
+
+What macOS's permission means: **System Audio Recording** lets an app hear sound that other apps play.
+macOS has no narrower option, so the permission itself would allow more than SpotyAmp Audio uses. What the
+helper actually does:
+
+- It asks Core Audio for **the Spotify app's processes only**; other apps' sound, notifications and your
+  microphone never reach it.
+- It turns that sound into 64 levels and a 128-point waveform, 60 times a second, and sends only those
+  numbers to SpotyAmp. No audio is written to disk or sent anywhere.
+- The tap only exists while SpotyAmp is connected: SpotyAmp showing, a visualizer on, music playing on
+  this computer. Otherwise the helper only waits for a connection.
+- It accepts connections only from this computer (`127.0.0.1`) and only from Spotify's own page.
+- The source is one file, [`macos/audio-helper/main.swift`](macos/audio-helper/main.swift), built on your
+  Mac by `spotyamp audio-on`: you can read exactly what you run.
+
+While it listens, macOS may show a recording indicator in the menu bar or Control Center; that is this tap.
+
+### Change your mind
+
+- **Revoke the permission:** System Settings > Privacy & Security > Screen & System Audio Recording >
+  **System Audio Recording Only**: switch **SpotyAmp Audio** off. SpotyAmp falls back to the analysis
+  spectrum (the footer explains why).
+- **Allow it later** (you clicked Don't Allow): switch it on in the same place, or run `spotyamp audio-on`
+  again and choose Allow.
+- **Remove the helper completely:** `spotyamp audio-off` (stops it, removes the app and the login item).
+  Then remove its leftover entry in the same settings list with **−**.
+
 ## Everyday use
 
 | You want to | Do this |
@@ -166,6 +230,7 @@ signature.
 | Open a song, album or playlist in normal Spotify | Right-click it > **Show in normal Spotify** (switch back with `Ctrl+Alt+W`) |
 | Show or hide a window, reset the layout | **O** button on the main window |
 | Play on another device (TV, speaker, phone) | Click the **Playing on** bar in the main window, then the device |
+| Real spectrum on / off | `spotyamp audio-on` / `spotyamp audio-off` ([details](#real-spectrum-analyser-optional-macos-144), [should you allow it?](#should-you-allow-it)) |
 | See what is installed | `spotyamp status` |
 
 ## Update SpotyAmp
@@ -201,6 +266,10 @@ If Spicetify reports that the backup is outdated or the Spotify version changed,
   spotyamp off
   ```
   (this runs `spicetify restore`)
+- **Remove the real-spectrum helper** (if you installed it):
+  ```bash
+  spotyamp audio-off
+  ```
 - Then you can delete the `spotyamp` folder, the `~/.local/bin/spotyamp` link, the SpotyAmp Switch app,
   and Spicetify itself (`brew uninstall spicetify-cli` on macOS).
 
@@ -230,20 +299,23 @@ the player through the interfaces Spotify's desktop app uses itself (exposed by 
 - lyrics and the audio analysis behind the spectrum: Spotify's own endpoints via `Spicetify.CosmosAsync`
 
 Nothing is sent anywhere other than Spotify, and SpotyAmp stores only its own settings (window
-positions, chosen modes) in the Spotify app's local storage, under keys starting with `spotyamp:`.
+positions, chosen modes) in the Spotify app's local storage, under keys starting with `spotyamp:`. With
+SpotyAmp Audio installed, SpotyAmp also reads the live spectrum from `ws://127.0.0.1:47823` on this computer.
 
 | Path | What it is |
 |---|---|
 | `extension/spotyamp.js` | The skin: every window, its drawing and its wiring to Spotify |
 | `bin/spotyamp` | `install`, `on`, `reload`, `off`, `status` (macOS and Linux shell script) |
 | `macos/` | Source and build script of the optional SpotyAmp Switch app |
+| `macos/audio-helper/` | SpotyAmp Audio, the optional real-spectrum helper (Swift) and its installer |
 | `docs/` | README screenshot |
 
 ## Limits
 
-- **Spectrum**: Spotify doesn't expose the audio itself to extensions, so the analyser is computed from
-  Spotify's per-track audio analysis (loudness and pitch per segment). It moves with the music, but it is
-  not a live FFT. Podcasts and local files have no analysis and get a generic animation.
+- **Spectrum**: Spotify doesn't give extensions its audio. Without [SpotyAmp Audio](#real-spectrum-analyser-optional-macos-144),
+  and whenever music plays on another device, the analyser is computed from Spotify's per-track audio
+  analysis (loudness and pitch per segment): it moves with the music but isn't a live FFT, and podcasts and
+  local files get a generic animation.
 - **Equalizer**: Spotify's equalizer has 6 bands, so SpotyAmp shows 6, not the classic 10. It only
   affects playback on this computer, not on Connect devices.
 - **Devices**: Jams (group sessions) and the sleep timer for other devices aren't in the Devices window;

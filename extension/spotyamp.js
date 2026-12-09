@@ -270,6 +270,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-row.hdr.home{height:26px;align-items:flex-end;padding-bottom:3px;font-size:11px;border-top:none}
 .sa-ml-bar .sa-fbtn.on{background:linear-gradient(var(--btn2),var(--btn1));box-shadow:inset 1px 1px 0 #3c3c48,inset -1px -1px 0 #fff,0 0 0 1px #000}
 .sa-ml-bar .greet{color:var(--gold);font:bold 11px Tahoma;white-space:nowrap;padding:0 6px}
+/* the cover is already big in Now Playing: no second copy in the Media Library */
+.sa-win[data-win=ml].sa-noart .sa-ml-art{display:none}
 .sa-tip{position:fixed;z-index:2147483601;background:#ffffe1;color:#000;border:1px solid #000;font:11px Tahoma;padding:1px 4px;pointer-events:none}
 `;
 
@@ -494,6 +496,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   W.vz.append(h("div", { class: "sa-tabs" }, ...vzBtns, h("div", { class: "sp" })));
   const vzCanvas = h("canvas", { width: 600, height: 300 });
   W.vz.append(h("div", { class: "sa-body" }, vzCanvas), h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd", style: { justifyContent: "flex-start" } }, "SPOTIFY AUDIO ANALYSIS")), h("div", { class: "sa-grip", "data-resize": "vz" }));
+  const vzFoot = W.vz.querySelector(".sa-foot .sa-flcd");
 
   // ---------- devices (Spotify Connect) ----------
   const devIco = {
@@ -580,9 +583,15 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       w.style.top = clamp(p.y, 0, innerHeight - 20) + "px";
       w.classList.toggle("sa-off", id !== "main" && !st.shown[id]);
     }
+    syncMlArt();
     clutter.querySelector('[data-k="D"]').classList.toggle("on", st.zoom === 2);
     eqBtn.querySelector(".sa-led").classList.toggle("on", !!st.shown.eq);
     plBtn.querySelector(".sa-led").classList.toggle("on", !!st.shown.pl);
+  }
+  // Media Library picture: the playing track's cover is hidden while Now Playing already shows it (cover art
+  // tab); shown with lyrics, without Now Playing, and always for a selected playlist / album / artist
+  function syncMlArt() {
+    W.ml.classList.toggle("sa-noart", !mlArt.dataset.preview && !!st.shown.np && !st.shade.np && st.npTab !== "lyrics");
   }
   function saveLayout() {
     store.set("layout3", st.layout);
@@ -937,7 +946,83 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     }
     return [sg[lo], sg[lo + 1] || sg[lo]];
   }
+  // ---------- live spectrum from the SpotyAmp Audio helper (macos/audio-helper) ----------
+  // The helper taps the Spotify app's own sound and streams FFT bands over ws://127.0.0.1:47823. Used only
+  // while music plays on this computer; otherwise, or without the helper, the analysis-based spectrum runs.
+  const live = { ws: null, bands: null, wave: null, level: 0, status: -1, at: 0, retryAt: 0, quietSince: 0, fails: 0, tickAt: 0 };
+  const playingHere = () => {
+    const d = P.ConnectAPI?.state?.activeDevice;
+    return S.Player.isPlaying() && (!d || d.isLocal);
+  };
+  // closing on purpose (paused, playing elsewhere, nothing to draw) is not a failure: no backoff
+  function closeLive() {
+    const ws = live.ws;
+    if (!ws) return;
+    live.ws = null;
+    live.status = -1;
+    ws.onclose = null;
+    ws.onmessage = null;
+    ws.close();
+  }
+  function liveTick(now) {
+    live.tickAt = now;
+    const wanted = st.mode === "classic" && playingHere() && (st.vis !== "off" || (st.shown.vz && !st.shade.vz));
+    if (!wanted) {
+      closeLive(); // the helper stops its tap when nobody listens
+      return;
+    }
+    if (live.ws || now < live.retryAt) return;
+    let ws;
+    try { ws = new WebSocket("ws://127.0.0.1:47823/"); } catch { live.retryAt = now + 30000; return; }
+    ws.binaryType = "arraybuffer";
+    live.ws = ws;
+    ws.onmessage = (e) => {
+      // drawing has stopped (Spotify minimized or hidden: no animation frames), so stop listening too;
+      // the next frame drawn reconnects
+      if (performance.now() - live.tickAt > 1000) return closeLive();
+      const f = new Float32Array(e.data);
+      if (f[0] !== 1) return;
+      const nb = f[3] | 0, nw = f[4] | 0;
+      live.status = f[1];
+      live.level = f[5];
+      live.bands = f.subarray(6, 6 + nb);
+      live.wave = f.subarray(6 + nb, 6 + nb + nw);
+      live.at = performance.now();
+      live.fails = 0;
+      if (live.level > 1e-4) live.quietSince = 0;
+      else if (!live.quietSince) live.quietSince = live.at;
+    };
+    ws.onclose = () => {
+      if (live.ws === ws) live.ws = null;
+      live.status = -1;
+      // helper not installed or not running: try again now and then, less often after repeated failures
+      live.retryAt = performance.now() + Math.min(60000, 3000 * 2 ** live.fails++);
+    };
+  }
+  document.addEventListener("visibilitychange", () => document.hidden && closeLive());
+  // live data is used while frames arrive and the tap hears sound (silence for 2 s = no permission, or a quiet passage)
+  const liveOK = () => live.status === 1 && performance.now() - live.at < 500 && !(live.quietSince && performance.now() - live.quietSince > 2000);
+  function liveBands(n) {
+    const src = live.bands, m = src.length, out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = Math.floor((i * m) / n), b = Math.max(a + 1, Math.floor(((i + 1) * m) / n));
+      let v = 0;
+      for (let k = a; k < b; k++) v = Math.max(v, src[k]);
+      out[i] = v;
+    }
+    return out;
+  }
+  const liveWave = (k) => live.wave[Math.min(live.wave.length - 1, Math.floor(k * live.wave.length))] || 0;
+  function liveLabel() {
+    if (liveOK()) return "LIVE AUDIO";
+    if (!playingHere()) return S.Player.isPlaying() ? "SPOTIFY AUDIO ANALYSIS  (LIVE AUDIO ONLY WHEN PLAYING ON THIS COMPUTER)" : "SPOTIFY AUDIO ANALYSIS";
+    if (live.status === 3) return "SPOTIFY AUDIO ANALYSIS  (LIVE AUDIO: STARTING, ALLOW SYSTEM AUDIO RECORDING IF MACOS ASKS)";
+    if (live.status === 2 || (live.status === 1 && live.quietSince)) return "SPOTIFY AUDIO ANALYSIS  (LIVE AUDIO HEARS NOTHING: ALLOW SPOTYAMP AUDIO IN PRIVACY & SECURITY > SCREEN & SYSTEM AUDIO RECORDING)";
+    return "SPOTIFY AUDIO ANALYSIS";
+  }
+
   function bandValues(t, n = 19) {
+    if (liveOK()) return liveBands(n);
     const out = new Float32Array(n);
     const ss = segAt(t);
     if (!ss) {
@@ -985,8 +1070,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       const amp = playing ? v.reduce((a, b) => a + b, 0) / 19 : 0;
       vctx.fillStyle = "#e8e818";
       let prev = 8;
+      const lv = liveOK();
       for (let x = 0; x < 76; x++) {
-        const y = Math.round(8 + Math.sin(x * 0.45 + t * 23) * amp * 6 + Math.sin(x * 1.3 + t * 41) * amp * 2.5 * v[x % 19]);
+        const y = lv ? Math.round(8 + clamp(liveWave(x / 76) * 2.5, -1, 1) * 7) : Math.round(8 + Math.sin(x * 0.45 + t * 23) * amp * 6 + Math.sin(x * 1.3 + t * 41) * amp * 2.5 * v[x % 19]);
         const yy = clamp(y, 0, 15);
         const a = Math.min(prev, yy), b = Math.max(prev, yy);
         vctx.fillRect(x, a, 1, b - a + 1);
@@ -1831,6 +1917,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       mlArt.style.backgroundImage = `url("${picked.img}")`;
       mlArt.dataset.tip = picked.name + " (click: back to the playing track)";
       mlArt.dataset.preview = "1";
+      syncMlArt();
     }
   });
   mlList.addEventListener("dblclick", (e) => {
@@ -1860,6 +1947,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const it = S.Player.data?.item;
     const u = it?.metadata?.image_large_url || it?.metadata?.image_url || it?.images?.[0]?.url;
     mlArt.style.backgroundImage = u ? `url("${img(u)}")` : "none";
+    syncMlArt();
   }
   function updateLyricsHighlight() {
     if (st.ml.special !== "lyrics" || !st.lyrics?.lines?.length || st.lyrics.sync !== "LINE_SYNCED") return;
@@ -1878,6 +1966,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   function setNpTab(t) {
     st.npTab = t;
     store.set("npTab", t);
+    syncMlArt();
     if (t === "lyrics") loadLyrics().then(renderNp);
     renderNp();
   }
@@ -1925,6 +2014,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   let vzBars = new Float32Array(64), vzPeaks = new Float32Array(64), vzFire = null;
   function drawVz() {
     if (!st.shown.vz || st.shade.vz) return;
+    const lbl = liveLabel();
+    if (vzFoot.textContent !== lbl) vzFoot.textContent = lbl;
     const r = vzCanvas.getBoundingClientRect();
     const W2 = Math.max(10, Math.round(r.width)), H2 = Math.max(10, Math.round(r.height));
     if (vzCanvas.width !== W2 || vzCanvas.height !== H2) { vzCanvas.width = W2; vzCanvas.height = H2; vzFire = null; }
@@ -1979,9 +2070,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       vzc.strokeStyle = "#e8e818";
       vzc.lineWidth = 2;
       vzc.beginPath();
+      const lv = liveOK();
       for (let x = 0; x <= W2; x += 2) {
         const k = x / W2;
-        const y = H2 / 2 + Math.sin(k * 18 + t * 21) * amp * H2 * 0.32 + Math.sin(k * 55 + t * 37) * amp * H2 * 0.12 * v[Math.floor(k * (n - 1))];
+        const y = lv ? H2 / 2 + clamp(liveWave(k) * 2.5, -1, 1) * H2 * 0.45 : H2 / 2 + Math.sin(k * 18 + t * 21) * amp * H2 * 0.32 + Math.sin(k * 55 + t * 37) * amp * H2 * 0.12 * v[Math.floor(k * (n - 1))];
         x ? vzc.lineTo(x, y) : vzc.moveTo(x, y);
       }
       vzc.stroke();
@@ -2045,6 +2137,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (st.mode === "classic") loadPlaylist();
   }, 8000);
   function frame(now) {
+    liveTick(now);
     if (st.mode === "classic") {
       drawVis();
       drawTicker(now);
