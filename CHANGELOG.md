@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Devices window (Spotify Connect) as a pop-up from a new **Playing on** bar in the main window: current
+  device and its volume, other devices to switch to, Refresh, This computer, Spotify Connect or Google
+  Cast per device, log a device out. The bar turns green while music plays on another device.
+- Fixed: **This computer** in the Devices window now moves playback back to the computer.
+- Home in the Media Library: Spotify's personalised sections (Made For you, top mixes, More like…), with
+  Music / All / Podcasts.
+- Pictures for playlists, albums, artists, shows, recently played and search results; the picture panel
+  shows the selected item.
+- The equalizer grays out while music plays on another device (it only affects this computer).
+
 ## 0.1.0 (2026-12-09)
 
 First public version.

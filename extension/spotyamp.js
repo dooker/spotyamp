@@ -60,7 +60,7 @@
     vis: store.get("vis", "spectrum"),
     remaining: store.get("remaining", false),
     lyricTicker: store.get("lyricTicker", false),
-    shown: { eq: true, pl: true, ml: true, np: true, vz: true, ...store.get("shown", {}) },
+    shown: { eq: true, pl: true, ml: true, np: true, vz: true, ...store.get("shown", {}), cn: false },
     shade: store.get("shade", {}),
     layout: store.get("layout3", null),
     vzMode: store.get("vzMode", "bars"),
@@ -223,6 +223,53 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-synced.on{color:var(--g)}
 .sa-win[data-win=np] .sa-body,.sa-win[data-win=vz] .sa-body{top:calc(29px*var(--z))}
 .sa-win[data-win=vz] canvas{position:absolute;inset:0;width:100%;height:100%;background:#000;box-shadow:inset 1px 1px 0 var(--bd)}
+/* playing-on bar (main window) */
+.sa-cast{position:absolute;left:110px;top:49px;width:156px;height:9px;background:#000;cursor:pointer;overflow:hidden;white-space:nowrap;
+  box-shadow:inset 1px 1px 0 var(--bd),inset -1px -1px 0 #3a3a52;font:bold 6px/9px Tahoma,Arial;letter-spacing:.5px;color:#3f6f3f;padding:0 3px}
+.sa-cast:hover{color:var(--g2)}
+.sa-cast.remote{background:#0b3a0b;color:var(--g2);box-shadow:inset 1px 1px 0 var(--bd),inset -1px -1px 0 #2a6a2a,0 0 3px rgba(0,224,0,.35)}
+.sa-cast .dot{display:inline-block;width:3px;height:3px;margin-right:3px;vertical-align:1px;background:currentColor}
+.sa-cast.remote .dot{background:var(--g);box-shadow:0 0 2px var(--g);animation:sa-pulse 1.2s steps(2) infinite}
+@keyframes sa-pulse{50%{opacity:.25}}
+/* devices (Spotify Connect) window */
+.sa-cn{position:absolute;inset:0;background:#000;overflow:auto;box-shadow:inset 1px 1px 0 var(--bd),inset -1px -1px 0 #3a3a52;font:12px/16px Arial;color:var(--g)}
+.sa-cn::-webkit-scrollbar{width:calc(8px*var(--z));background:#16162a}
+.sa-cn::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--btn1),var(--btn2));box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #3c3c48}
+.sa-cn .hd{color:var(--gold);font:bold 10px/20px Tahoma;letter-spacing:1px;text-transform:uppercase;padding:2px 10px 0}
+.sa-cn-cur{display:flex;gap:12px;align-items:center;padding:4px 10px 10px;border-bottom:1px solid #1d1d2c}
+.sa-cn-cur .nm{font:bold 16px/20px Arial;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sa-cn-cur .sub{font:11px/15px Arial;color:#3f9f3f}
+.sa-cn-cur .info{flex:1;min-width:0}
+.sa-cn-ico{flex:none;color:var(--g)}
+.sa-cn-ico svg{width:100%;height:100%;fill:currentColor;display:block}
+.sa-cn-cur .sa-cn-ico{width:38px;height:38px;filter:drop-shadow(0 0 3px rgba(0,224,0,.5))}
+.sa-cn-vol{display:flex;align-items:center;gap:8px;margin-top:6px;font:bold 10px Tahoma;color:#8f8fae}
+.sa-cn-vol .trk{position:relative;flex:1;height:12px;background:#0a0a14;box-shadow:inset 1px 1px 0 var(--bd),inset -1px -1px 0 #44445e;cursor:pointer}
+.sa-cn-vol .fill{position:absolute;left:1px;top:4px;bottom:4px;background:linear-gradient(90deg,#1a8f1a,#c8c81a 70%,#d81a1a)}
+.sa-cn-vol .thumb{position:absolute;top:0;width:16px;height:12px;background:linear-gradient(var(--btn1),var(--btn2));box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #3c3c48,0 0 0 1px #000}
+.sa-cn-vol .pct{width:34px;text-align:right;color:var(--g);font:bold 11px "Courier New",monospace}
+.sa-cn-vol.na .trk{opacity:.35;pointer-events:none}
+.sa-cn-dev{display:flex;gap:10px;align-items:center;padding:5px 10px;cursor:pointer}
+.sa-cn-dev:hover{background:#002200}
+.sa-cn-dev .sa-cn-ico{width:22px;height:22px;color:#3f9f3f}
+.sa-cn-dev .info{flex:1;min-width:0}
+.sa-cn-dev .nm{color:var(--g);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sa-cn-dev .sub{font:10px/13px Arial;color:#2f6f2f}
+.sa-cn-dev .st{font:bold 10px Tahoma;color:var(--gold);letter-spacing:.5px}
+.sa-cn-dev.busy .st{animation:sa-pulse 1s steps(2) infinite}
+.sa-cn-dev.dis{opacity:.4;cursor:default}
+.sa-cn-help{padding:8px 10px 10px;font:11px/15px Arial;color:#2f6f2f;border-top:1px solid #1d1d2c;margin-top:4px}
+.sa-cn-help b{color:#3f9f3f}
+/* equalizer while music plays on another device: Spotify's EQ only shapes this computer's output */
+.sa-win[data-win=eq].sa-remote .sa-eqsl,.sa-win[data-win=eq].sa-remote canvas,.sa-win[data-win=eq].sa-remote .sa-btn{opacity:.3;pointer-events:none}
+/* media library thumbnails and Home */
+.sa-list.th .sa-row{height:34px;align-items:center}
+.sa-row img.th{width:28px;height:28px;flex:none;object-fit:cover;background:#111;box-shadow:0 0 0 1px #222}
+.sa-row img.th.round{border-radius:50%}
+.sa-row .th-ph{width:28px;height:28px;flex:none;background:#0c160c;box-shadow:0 0 0 1px #222}
+.sa-row.hdr.home{height:26px;align-items:flex-end;padding-bottom:3px;font-size:11px;border-top:none}
+.sa-ml-bar .sa-fbtn.on{background:linear-gradient(var(--btn2),var(--btn1));box-shadow:inset 1px 1px 0 #3c3c48,inset -1px -1px 0 #fff,0 0 0 1px #000}
+.sa-ml-bar .greet{color:var(--gold);font:bold 11px Tahoma;white-space:nowrap;padding:0 6px}
 .sa-tip{position:fixed;z-index:2147483601;background:#ffffe1;color:#000;border:1px solid #000;font:11px Tahoma;padding:1px 4px;pointer-events:none}
 `;
 
@@ -318,7 +365,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   mskin.append(kbpsEl, khzEl, h("div", { class: "sa-lbl", style: { left: "131px", top: "41px" } }, "kbps"), h("div", { class: "sa-lbl", style: { left: "172px", top: "41px" } }, "kHz"));
   const monoEl = h("div", { class: "sa-lbl", style: { left: "208px", top: "41px" } }, "mono");
   const stereoEl = h("div", { class: "sa-lbl", style: { left: "232px", top: "41px" } }, "stereo");
-  const castEl = h("div", { class: "sa-lbl", style: { left: "110px", top: "50px", width: "156px", overflow: "hidden", whiteSpace: "nowrap", cursor: "pointer" }, "data-tip": "Spotify Connect devices", onclick: () => openML("devices") }, "");
+  const castEl = h("div", { class: "sa-cast", "data-tip": "Devices (Spotify Connect): choose where to play", onclick: () => toggleCn() });
   mskin.append(monoEl, stereoEl, castEl);
 
   // volume
@@ -403,11 +450,13 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   W.ml = h("div", { class: "sa-win sa-pwin", "data-win": "ml" });
   W.ml.append(titleBar("MEDIA LIBRARY", "ml"));
   const mlTree = h("div", { class: "sa-ml-tree" });
-  const mlArt = h("div", { class: "sa-ml-art", "data-tip": "Now playing: click for track info", onclick: () => openML("nowplaying") });
+  const mlArt = h("div", { class: "sa-ml-art", "data-tip": "Now playing: click for track info", onclick: () => (mlArt.dataset.preview ? updateArt() : openML("nowplaying")) });
   const mlSearch = h("input", { type: "text", placeholder: "Search Spotify…", spellcheck: "false" });
   const mlCrumb = h("div", { class: "crumb" }, "");
   const mlBack = h("div", { class: "sa-fbtn", "data-tip": "Back", onclick: () => mlGoBack() }, "◀ BACK");
-  const mlBar = h("div", { class: "sa-ml-bar" }, mlBack, mlCrumb, mlSearch);
+  const HOME_FACETS = [["music-chip", "MUSIC"], ["", "ALL"], ["podcasts-chip", "PODCASTS"]];
+  const mlChips = h("div", { style: { display: "none", gap: "4px", alignItems: "center" } }, ...HOME_FACETS.map(([f, lab]) => h("div", { class: "sa-fbtn", "data-facet": f, "data-tip": "Home: " + lab.toLowerCase(), onclick: () => { st.ml.homeFacet = f; store.set("homeFacet", f); loadML(); } }, lab)));
+  const mlBar = h("div", { class: "sa-ml-bar" }, mlBack, mlCrumb, mlChips, mlSearch);
   const mlList = h("div", { class: "sa-list", tabindex: 0 });
   const mlStatus = h("div", { class: "sa-flcd", style: { justifyContent: "flex-start" } }, "");
   W.ml.append(
@@ -446,7 +495,49 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   const vzCanvas = h("canvas", { width: 600, height: 300 });
   W.vz.append(h("div", { class: "sa-body" }, vzCanvas), h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd", style: { justifyContent: "flex-start" } }, "SPOTIFY AUDIO ANALYSIS")), h("div", { class: "sa-grip", "data-resize": "vz" }));
 
-  root.append(W.main, W.eq, W.pl, W.ml, W.np, W.vz);
+  // ---------- devices (Spotify Connect) ----------
+  const devIco = {
+    computer: '<svg viewBox="0 0 16 16"><path d="M1 2h14v9H1zm1.5 1.5v6h11v-6zM5 12.5h6V14H5z"/></svg>',
+    phone: '<svg viewBox="0 0 16 16"><path d="M4 1h8v14H4zm1.5 1.5v9.5h5V2.5zM7 12.8h2v1.2H7z"/></svg>',
+    tablet: '<svg viewBox="0 0 16 16"><path d="M2 1.5h12v13H2zM3.5 3v9h9V3zM7 12.8h2V14H7z"/></svg>',
+    tv: '<svg viewBox="0 0 16 16"><path d="M0.5 2h15v10H0.5zM2 3.5v7h12v-7zM4 13.5h8V15H4z"/></svg>',
+    speaker: '<svg viewBox="0 0 16 16"><path d="M3 1h10v14H3zm1.5 1.5v11h7v-11zM8 4a1.2 1.2 0 1 1 0 2.4A1.2 1.2 0 0 1 8 4zm0 3.6a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2zm0 1.4a1.2 1.2 0 1 0 0 2.4A1.2 1.2 0 0 0 8 9z"/></svg>',
+    car: '<svg viewBox="0 0 16 16"><path d="M3.5 3h9l2 5v5h-2.5v-1.5h-8V13H1.5V8zm1 1.5L3.3 7.5h9.4l-1.2-3zM3 9v1.5h2.5V9zm7.5 0v1.5H13V9z"/></svg>',
+    game: '<svg viewBox="0 0 16 16"><path d="M1 4h14v8H1zm3 2v1.3H2.7v1.4H4V10h1.4V8.7h1.3V7.3H5.4V6zm7 .5a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-1.5 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>',
+  };
+  const devKind = (t = "") => {
+    t = String(t).toLowerCase();
+    if (/computer|chromebook/.test(t)) return "computer";
+    if (/smartphone|smartwatch|phone|watch/.test(t)) return "phone";
+    if (/tablet/.test(t)) return "tablet";
+    if (/tv|stb|cast_video|video/.test(t)) return "tv";
+    if (/automobile|car/.test(t)) return "car";
+    if (/game/.test(t)) return "game";
+    return "speaker";
+  };
+  const devTypeName = (d) => ({ computer: "Computer", phone: "Phone", tablet: "Tablet", tv: "TV", speaker: "Speaker", car: "Car", game: "Game console" })[devKind(d.type)] + (d.isGroup ? " group" : "");
+  const icoEl = (d) => {
+    const e = h("div", { class: "sa-cn-ico" });
+    e.innerHTML = devIco[devKind(d?.type)];
+    return e;
+  };
+  W.cn = h("div", { class: "sa-win sa-pwin", "data-win": "cn" });
+  W.cn.append(titleBar("DEVICES", "cn"));
+  const cnBody = h("div", { class: "sa-cn" });
+  const cnStatus = h("div", { class: "sa-flcd" }, "");
+  W.cn.append(
+    h("div", { class: "sa-body" }, cnBody),
+    h(
+      "div",
+      { class: "sa-foot" },
+      h("div", { class: "sa-fbtn", "data-tip": "Search the network for devices again", onclick: () => refreshDevices() }, "REFRESH"),
+      h("div", { class: "sa-fbtn", "data-tip": "Play on this computer", onclick: () => { const d = (P.ConnectAPI?.state?.devices || []).find((x) => x.isLocal); d && pickDevice(d); } }, "THIS COMPUTER"),
+      cnStatus
+    ),
+    h("div", { class: "sa-grip", "data-resize": "cn" })
+  );
+
+  root.append(W.main, W.eq, W.pl, W.ml, W.np, W.vz, W.cn);
 
   // ------------------------------------------------------------------ layout, drag, resize
   const ZW = () => 275 * st.zoom;
@@ -467,12 +558,13 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       ml: { x: rx, y, w: rw, h: total - bh },
       np: { x: rx, y: y + total - bh, w: npw, h: bh },
       vz: { x: rx + npw, y: y + total - bh, w: rw - npw, h: bh },
+      cn: { x: x + 110 * z, y: y + 59 * z, w: 340, h: 340 },
     };
   }
   function applyLayout() {
     root.style.setProperty("--z", st.zoom);
     const L = st.layout || (st.layout = defaultLayout());
-    for (const id of ["main", "eq", "pl", "ml", "np", "vz"]) {
+    for (const id of ["main", "eq", "pl", "ml", "np", "vz", "cn"]) {
       const w = W[id];
       const p = L[id] || defaultLayout()[id];
       const shaded = !!st.shade[id];
@@ -513,7 +605,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     applyLayout();
   }
   function rects(except) {
-    return ["main", "eq", "pl", "ml", "np", "vz"]
+    return ["main", "eq", "pl", "ml", "np", "vz", "cn"]
       .filter((id) => id !== except && !W[id].classList.contains("sa-off"))
       .map((id) => W[id].getBoundingClientRect());
   }
@@ -640,7 +732,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       { label: "Visualization: off", checked: st.vis === "off", fn: () => setVis("off") },
       { label: "Lyrics in ticker", checked: st.lyricTicker, fn: () => toggleLyricTicker() },
       "-",
-      { label: "Spotify Connect devices…", fn: () => openML("devices") },
+      { label: "Devices (Spotify Connect)", checked: st.shown.cn, fn: () => toggleCn() },
       { label: "Lyrics", fn: () => openML("lyrics") },
       { label: "Reset window layout", fn: () => { st.layout = defaultLayout(); st.shade = {}; store.set("shade", {}); saveLayout(); applyLayout(); } },
       "-",
@@ -729,11 +821,24 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     monoEl.style.color = "#3a3a52";
     stereoEl.style.color = item ? "#00e000" : "#3a3a52";
     // connect device
-    const dev = P.ConnectAPI?.state?.activeDevice;
-    const remote = dev && !dev.isLocal;
-    castEl.textContent = remote ? "▶ PLAYING ON: " + dev.name.toUpperCase() : "";
-    castEl.style.color = "#00e000";
-    eqNote.textContent = remote ? "EQ: this computer only" : "";
+    const cs = P.ConnectAPI?.state || {};
+    const dev = cs.activeDevice;
+    const remote = !!(dev && !dev.isLocal);
+    const castTxt = cs.connectingDevice ? "CONNECTING TO " + String(cs.connectingDevice.name || "device").toUpperCase() + "…" : remote ? "PLAYING ON " + String(dev.name || "another device").toUpperCase() : "THIS COMPUTER  ·  DEVICES ▾";
+    if (castEl.dataset.txt !== castTxt) {
+      castEl.dataset.txt = castTxt;
+      castEl.replaceChildren(h("span", { class: "dot" }), castTxt);
+    }
+    castEl.classList.toggle("remote", remote || !!cs.connectingDevice);
+    W.eq.classList.toggle("sa-remote", remote);
+    eqNote.textContent = remote ? "EQ OFF: not on this computer" : "";
+    eqNote.style.color = remote ? "#c8a040" : "#5f8f5f";
+    eqNote.dataset.tip = remote ? "Spotify's equalizer only shapes sound played on this computer. Your settings are kept and come back when you play here again." : "";
+    if (st.shown.cn) {
+      const key = cnKey();
+      if (key !== cnLastKey) renderCn();
+      updateCnVol();
+    }
   }
 
   // ticker: pixel text rendered into canvas, thresholded for a crisp LCD look
@@ -1220,7 +1325,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   // ------------------------------------------------------------------ media library
   const TREE = [
     ["Now", [["nowplaying", "Now playing"], ["lyrics", "Lyrics"], ["devices", "Devices (Connect)"]]],
-    ["Browse", [["search", "Search"], ["recent", "Recently played"]]],
+    ["Browse", [["home", "Home"], ["search", "Search"], ["recent", "Recently played"]]],
     ["Your library", [["liked", "Liked Songs"], ["playlists", "Playlists"], ["albums", "Albums"], ["artists", "Artists"], ["shows", "Podcasts"]]],
   ];
   function renderTree() {
@@ -1253,6 +1358,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     c2: it.owner?.name || it.owner?.displayName || it.madeForName || (it.artists || []).map((a) => a.name).join(", ") || it.publisher || "",
     c3: (it.type || typeOf(it.uri)).replace("pre-release-album", "album"),
     img: img(it.images?.[0]?.url),
+    round: it.type === "artist",
     container: true,
   });
   async function loadML() {
@@ -1262,6 +1368,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     mlSearch.style.display = v === "search" && !st.ml.container ? "" : "none";
     mlCrumb.style.display = v === "search" && !st.ml.container ? "none" : "";
     mlBack.style.display = st.ml.container ? "" : "none";
+    const homeOn = v === "home" && !st.ml.container;
+    mlChips.style.display = homeOn ? "flex" : "none";
+    st.ml.homeFacet ??= store.get("homeFacet", "music-chip");
+    mlChips.querySelectorAll("[data-facet]").forEach((b) => b.classList.toggle("on", b.dataset.facet === st.ml.homeFacet));
     const label = TREE.flatMap((g) => g[1]).find((x) => x[0] === v)?.[1] || "";
     mlCrumb.textContent = st.ml.container ? label + "  ▸  " + st.ml.container.name : label;
     mlStatus.textContent = "LOADING…";
@@ -1274,6 +1384,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
           st.ml.rows = r.rows.map((t) => ({ ...t, c2: t.artist, c3: fmt(t.ms) }));
           mlCrumb.textContent = label + "  ▸  " + (r.title || st.ml.container.name);
         } else st.ml.special = "noopen";
+      } else if (v === "home") {
+        const r = await loadHome(st.ml.homeFacet);
+        st.ml.rows = r.rows;
+        if (r.greeting) mlCrumb.textContent = r.greeting;
       } else if (v === "recent") {
         const r = await P.RecentlyPlayedAPI.getContexts();
         st.ml.rows = (r || []).map(containerRow);
@@ -1311,15 +1425,66 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       .map((d) => {
         const tp = d.__typename?.toLowerCase();
         if (tp === "track")
-          return { uri: d.uri, name: d.name, c2: artistsOf(d), c3: "track", artist: artistsOf(d), ms: durMs(d.duration) };
+          return { uri: d.uri, name: d.name, c2: artistsOf(d), c3: "track", artist: artistsOf(d), ms: durMs(d.duration), img: img(gqlImage(d)) };
         return {
           uri: d.uri,
           name: d.name || d.profile?.name,
           c2: d.ownerV2?.data?.name || d.artists?.items?.map((a) => a.profile?.name).join(", ") || d.publisher?.name || "",
           c3: tp,
+          img: img(gqlImage(d)),
+          round: tp === "artist",
           container: true,
         };
       });
+  }
+  // picture of a GraphQL entity (playlist, album, artist, show, episode, track)
+  const gqlImage = (d) =>
+    d?.images?.items?.[0]?.sources?.[0]?.url || d?.coverArt?.sources?.[0]?.url || d?.visuals?.avatarImage?.sources?.[0]?.url ||
+    d?.albumOfTrack?.coverArt?.sources?.[0]?.url || d?.podcastV2?.data?.coverArt?.sources?.[0]?.url || "";
+  // Spotify's own Home feed: the same personalised sections as the Home page in normal Spotify
+  async function loadHome(facet = "") {
+    const G = S.GraphQL;
+    const sp_t = (document.cookie.match(/(?:^|;\s*)sp_t=([^;]+)/) || [])[1] || "";
+    const r = await G.Request(G.Definitions.home, {
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      sp_t,
+      facet,
+      sectionItemsLimit: 12,
+      homeEndUserIntegration: "INTEGRATION_WEB_PLAYER",
+      includeHomeChapterVideoCards: false,
+      includeEpisodeContentRatingsV2: false,
+    });
+    const home = r?.data?.home;
+    if (!home) throw new Error(r?.errors?.[0]?.message || "Home is not available right now");
+    const greeting = home.greeting?.transformedLabel || "";
+    const groups = new Map();
+    for (const sec of home.sectionContainer?.sections?.items || []) {
+      const tn = sec.data?.__typename || "";
+      if (tn === "HomeRecentlyPlayedSectionData") continue; // "Recently played" has its own entry
+      const title = sec.data?.title?.transformedLabel || (tn === "HomeShortsSectionData" ? greeting || "Jump back in" : "More for you");
+      const g = groups.get(title) || [];
+      for (const it of sec.sectionItems?.items || []) {
+        const d = it?.content?.data;
+        const uri = d?.uri || it?.uri;
+        if (!d || !uri || uri.startsWith("spotify:list:") || g.some((x) => x.uri === uri)) continue;
+        const tp = (d.__typename || typeOf(uri)).toLowerCase();
+        const playableItem = tp === "track" || tp === "episode";
+        g.push({
+          uri,
+          name: d.name || d.profile?.name || "",
+          c2: d.ownerV2?.data?.name || d.artists?.items?.map((a) => a.profile?.name).join(", ") || d.publisher?.name || d.podcastV2?.data?.name || "",
+          c3: tp === "podcast" ? "show" : tp,
+          ms: playableItem ? durMs(d.duration) : 0,
+          img: img(gqlImage(d)),
+          round: tp === "artist",
+          container: !playableItem,
+        });
+      }
+      if (g.length) groups.set(title, g);
+    }
+    const rows = [];
+    for (const [title, items] of groups) rows.push({ hdr: true, name: title }, ...items);
+    return { greeting, rows };
   }
   let searchTimer = null;
   mlSearch.addEventListener("input", () => {
@@ -1429,30 +1594,180 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const frag = document.createDocumentFragment();
     frag.append(h("div", { class: "sa-cols" }, h("span", { class: "t" }, tracksView ? "Title" : "Name"), h("span", { class: "c2" }, tracksView ? "Artist" : "By"), h("span", { class: "c3" }, tracksView ? "Time" : "Type")));
     const curUri = S.Player.data?.item?.uri;
-    st.ml.rows.forEach((r, i) =>
+    const thumbs = !tracksView && st.ml.rows.some((r) => r.img);
+    mlList.classList.toggle("th", thumbs);
+    st.ml.rows.forEach((r, i) => {
+      if (r.hdr) return frag.append(h("div", { class: "sa-row hdr home" }, esc(r.name)));
       frag.append(
         h(
           "div",
           { class: `sa-row ${st.ml.sel.has(i) ? "sel" : ""} ${r.uri === curUri || r.uri === S.Player.data?.context?.uri ? "cur" : ""}`, "data-i": i },
-          h("span", { class: "t" }, (r.container ? "▸ " : "") + esc(r.name)),
+          thumbs ? (r.img ? h("img", { class: "th" + (r.round ? " round" : ""), src: r.img, loading: "lazy", alt: "" }) : h("div", { class: "th-ph" })) : null,
+          h("span", { class: "t" }, (r.container && !thumbs ? "▸ " : "") + esc(r.name)),
           h("span", { class: "c2" }, esc(r.c2)),
           h("span", { class: "c3" }, esc(r.c3))
         )
-      )
-    );
+      );
+    });
     mlList.replaceChildren(frag);
     const total = st.ml.rows.reduce((a, r) => a + (r.ms || 0), 0);
-    status(`${st.ml.rows.length} ITEMS${total ? "  " + fmt(total) : ""}${tracksView ? "  —  DOUBLE-CLICK TO PLAY" : "  —  DOUBLE-CLICK TO OPEN, RIGHT-CLICK TO PLAY"}`);
+    status(`${st.ml.rows.filter((r) => !r.hdr).length} ITEMS${total ? "  " + fmt(total) : ""}${tracksView ? "  —  DOUBLE-CLICK TO PLAY" : "  —  DOUBLE-CLICK TO OPEN, RIGHT-CLICK TO PLAY"}`);
   }
   async function transfer(d) {
     try {
-      await P.ConnectAPI.transferPlayback(d.id, {});
-      toast("Playing on " + d.name);
+      const T = P.ConnectTransferAPI;
+      if (d.isLocal && T?.pullToLocalDevice) await T.pullToLocalDevice({ interactionId: "" }, "move-playback");
+      else await (T?.transferPlayback ? T.transferPlayback(d.id, { interactionId: "" }) : P.ConnectAPI.transferPlayback(d.id, {}));
+      toast("Playing on " + (d.isLocal ? "this computer" : d.name));
     } catch {
       toast("Could not switch device");
     }
+    st.cnBusy = null;
+    renderCn();
     setTimeout(renderML, 1200);
   }
+
+  // ---------- devices window logic ----------
+  let cnLastKey = "";
+  let cnVolEl = null;
+  function cnKey() {
+    const s2 = P.ConnectAPI?.state || {};
+    return JSON.stringify([s2.activeDevice?.id, s2.connectingDevice?.id, st.cnBusy, S.Player.isPlaying(), !!S.Player.data?.item, (s2.devices || []).map((d) => [d.id, d.name, d.isActive, d.isDisabled, d.incarnation?.preferred])]);
+  }
+  function toggleCn(on = !st.shown.cn) {
+    if (on && !st.shown.cn) {
+      // open next to the playing-on bar, like a popup
+      const r = castEl.getBoundingClientRect();
+      const L = st.layout || (st.layout = defaultLayout());
+      const cur = L.cn || defaultLayout().cn;
+      L.cn = { ...cur, x: clamp(r.left, 0, innerWidth - cur.w), y: clamp(r.bottom + 4, 0, innerHeight - cur.h) };
+      saveLayout();
+      refreshDevices(true);
+    }
+    showWin("cn", on);
+    if (on) renderCn();
+  }
+  async function refreshDevices(quiet) {
+    if (!quiet) cnStatus.textContent = "SEARCHING…";
+    try { await P.ConnectAPI.updateListOfDevices?.(); } catch { try { await P.ConnectAPI.initiateLocalDiscovery?.(); } catch {} }
+    setTimeout(() => { cnLastKey = ""; renderCn(); }, 1500);
+  }
+  function setDevVolume(f, final = false) {
+    if (f == null || !Number.isFinite(f)) return;
+    f = clamp(f, 0, 1);
+    st.cnVolPreview = f;
+    const now = Date.now();
+    clearTimeout(st.cnVolT);
+    const send = () => { st.cnVolSent = Date.now(); S.Player.setVolume(f); };
+    if (final || now - (st.cnVolSent || 0) > 120) send();
+    else st.cnVolT = setTimeout(send, 120);
+    updateCnVol();
+  }
+  function updateCnVol() {
+    if (!cnVolEl) return;
+    const v = st.cnVolPreview ?? S.Player.getVolume();
+    const trk = cnVolEl.querySelector(".trk");
+    const w = trk.clientWidth - 16;
+    trk.querySelector(".thumb").style.left = v * w + "px";
+    trk.querySelector(".fill").style.width = v * w + 8 + "px";
+    cnVolEl.querySelector(".pct").textContent = Math.round(v * 100) + "%";
+  }
+  function deviceMenu(e, d) {
+    const inc = d.incarnation || {};
+    const items = [{ label: d.isActive ? "Playing on this device" : "Play on this device", disabled: d.isActive, fn: () => pickDevice(d) }];
+    if ((inc.available || []).length > 1) {
+      items.push("-");
+      for (const k of inc.available) {
+        items.push({ label: "Connect with " + (k === "cast" ? "Google Cast" : k === "connect" ? "Spotify Connect" : k), checked: inc.preferred === k, fn: async () => {
+          try { await P.ConnectAPI.deviceManagement.setPreferredIncarnation(d.id, k); toast(d.name + ": " + (k === "cast" ? "Google Cast" : "Spotify Connect")); } catch { toast("Could not change how to connect"); }
+          refreshDevices(true);
+        } });
+      }
+    }
+    if (d.supportsLogout && !d.isLocal) {
+      items.push("-", { label: "Log out of Spotify on this device", fn: async () => {
+        try { await P.ConnectAPI.logout(d.id); toast("Logged out on " + d.name); } catch { toast("Could not log out on " + d.name); }
+        refreshDevices(true);
+      } });
+    }
+    menu(e, items);
+  }
+  function pickDevice(d) {
+    if (d.isActive || d.isDisabled || st.cnBusy || P.ConnectAPI?.state?.connectingDevice) return;
+    st.cnBusy = d.id;
+    renderCn();
+    transfer(d);
+  }
+  function renderCn() {
+    if (!st.shown.cn || st.dragging?.kind === "slider") return; // never rebuild under a dragging thumb
+    cnLastKey = cnKey();
+    const s2 = P.ConnectAPI?.state || {};
+    const devs = s2.devices || [];
+    const act = s2.activeDevice || devs.find((d) => d.isActive) || devs.find((d) => d.isLocal);
+    const it = S.Player.data?.item;
+    const playing = S.Player.isPlaying?.() ?? !S.Player.data?.isPaused;
+    const others = devs.filter((d) => d !== act && d.id !== act?.id);
+    const sub = act ? [act.isLocal ? "This computer" : devTypeName(act), act.brandDisplayName && !act.isLocal ? act.brandDisplayName.replace(/^./, (c) => c.toUpperCase()) : "", it ? (playing ? "Playing" : "Paused") : "Idle"].filter(Boolean).join(" · ") : "";
+    const volNA = !act || act.volume == null || !!st.cnBusy || !!s2.connectingDevice;
+    cnVolEl = h(
+      "div",
+      { class: "sa-cn-vol" + (volNA ? " na" : "") },
+      "VOL",
+      h("div", { class: "trk", "data-tip": "Volume on " + (act?.name || "this device") }, h("div", { class: "fill" }), h("div", { class: "thumb" })),
+      h("div", { class: "pct" }, "")
+    );
+    const trk = cnVolEl.querySelector(".trk");
+    const fromX = (ev) => { const r = trk.getBoundingClientRect(); return r.width > 16 ? (ev.clientX - r.left - 8) / (r.width - 16) : null; };
+    trk.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || volNA) return;
+      e.stopPropagation();
+      setDevVolume(fromX(e));
+      st.dragging = { kind: "slider", move: (ev) => setDevVolume(fromX(ev)), end: (ev) => { setDevVolume(fromX(ev), true); clearTimeout(st.cnPrevT); st.cnPrevT = setTimeout(() => (st.cnVolPreview = null), 1500); } };
+    });
+    trk.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      if (volNA) return;
+      const now = Date.now();
+      if (now - (st.cnWheelAt || 0) < 150 || !e.deltaY) return; // one 5% step per notch, not per trackpad event
+      st.cnWheelAt = now;
+      setDevVolume((st.cnVolPreview ?? S.Player.getVolume()) - Math.sign(e.deltaY) * 0.05, true);
+      clearTimeout(st.cnPrevT);
+      st.cnPrevT = setTimeout(() => (st.cnVolPreview = null), 1500);
+    });
+    const row = (d) => {
+      const busy = st.cnBusy === d.id || s2.connectingDevice?.id === d.id;
+      const r = h(
+        "div",
+        { class: "sa-cn-dev" + (busy ? " busy" : "") + (d.isDisabled ? " dis" : ""), "data-tip": "Click to play here, right-click for more", onclick: () => pickDevice(d), oncontextmenu: (e) => deviceMenu(e, d) },
+        icoEl(d),
+        h("div", { class: "info" }, h("div", { class: "nm" }, d.name), h("div", { class: "sub" }, (d.isLocal ? "This computer" : devTypeName(d)) + (d.incarnation?.preferred === "cast" ? " · Google Cast" : ""))),
+        h("div", { class: "st" }, busy ? "CONNECTING…" : "")
+      );
+      return r;
+    };
+    cnBody.replaceChildren(
+      h("div", { class: "hd" }, "Current device"),
+      act
+        ? h(
+            "div",
+            { class: "sa-cn-cur", oncontextmenu: (e) => deviceMenu(e, act) },
+            icoEl(act),
+            h("div", { class: "info" }, h("div", { class: "nm" }, act.isLocal ? "This computer" : act.name), h("div", { class: "sub" }, act.isLocal ? act.name + " · " + sub : sub), cnVolEl)
+          )
+        : h("div", { class: "sa-cn-help" }, "No device found."),
+      h("div", { class: "hd" }, others.length ? "Select another device" : "No other devices"),
+      ...others.map(row),
+      h(
+        "div",
+        { class: "sa-cn-help" },
+        h("b", {}, "Don't see your device? "),
+        "Check that it's on and on the same Wi-Fi, open Spotify on it, then press REFRESH. Phones and computers show up when Spotify is open on them and you're logged in to the same account."
+      )
+    );
+    cnStatus.textContent = `${devs.length} DEVICE${devs.length === 1 ? "" : "S"}`;
+    requestAnimationFrame(updateCnVol);
+  }
+  P.ConnectAPI?.getEvents?.()?.addListener?.("update", () => { if (st.shown.cn && cnKey() !== cnLastKey) renderCn(); });
   function mlOpenContainer(r) {
     if (!st.shown.ml) showWin("ml", true);
     st.ml.crumbStack = st.ml.crumbStack || [];
@@ -1468,7 +1783,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   }
   async function mlPlay(i) {
     const r = st.ml.rows[i];
-    if (!r) return;
+    if (!r || r.hdr) return;
     if (r.container) return S.Player.playUri(r.uri);
     const ctx = st.ml.container?.uri || (st.ml.view === "liked" ? "spotify:user:" + P.username + ":collection" : null);
     try {
@@ -1483,7 +1798,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (i != null) mlPlay(i);
   }
   async function mlEnqueueSelected() {
-    const rows = [...st.ml.sel].map((i) => st.ml.rows[i]).filter((r) => r && !r.container);
+    const rows = [...st.ml.sel].map((i) => st.ml.rows[i]).filter((r) => r && !r.container && !r.hdr);
     if (!rows.length) return toast("Select tracks first");
     await S.addToQueue(rows.map((r) => ({ uri: r.uri })));
     toast(`Added ${rows.length} to queue`);
@@ -1501,7 +1816,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const i = +row.dataset.i;
     if (e.shiftKey && st.ml.anchor >= 0) {
       st.ml.sel.clear();
-      for (let k = Math.min(st.ml.anchor, i); k <= Math.max(st.ml.anchor, i); k++) st.ml.sel.add(k);
+      for (let k = Math.min(st.ml.anchor, i); k <= Math.max(st.ml.anchor, i); k++) if (!st.ml.rows[k]?.hdr) st.ml.sel.add(k);
     } else if (e.metaKey || e.ctrlKey) {
       st.ml.sel.has(i) ? st.ml.sel.delete(i) : st.ml.sel.add(i);
       st.ml.anchor = i;
@@ -1510,6 +1825,13 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       st.ml.anchor = i;
     }
     mlList.querySelectorAll(".sa-row[data-i]").forEach((r) => r.classList.toggle("sel", st.ml.sel.has(+r.dataset.i)));
+    // show the selected playlist / album / artist in the picture panel
+    const picked = st.ml.rows[i];
+    if (picked?.img && picked.container) {
+      mlArt.style.backgroundImage = `url("${picked.img}")`;
+      mlArt.dataset.tip = picked.name + " (click: back to the playing track)";
+      mlArt.dataset.preview = "1";
+    }
   });
   mlList.addEventListener("dblclick", (e) => {
     const row = e.target.closest(".sa-row[data-i]");
@@ -1533,6 +1855,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   });
 
   function updateArt() {
+    mlArt.dataset.preview = "";
+    mlArt.dataset.tip = "Now playing: click for track info";
     const it = S.Player.data?.item;
     const u = it?.metadata?.image_large_url || it?.metadata?.image_url || it?.images?.[0]?.url;
     mlArt.style.backgroundImage = u ? `url("${img(u)}")` : "none";
@@ -1686,7 +2010,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         arrowdown: () => S.Player.setVolume(clamp(S.Player.getVolume() - 0.05, 0, 1)),
         j: () => openML("search"),
         l: () => showWin("ml", !st.shown.ml),
-        escape: () => closeMenu(),
+        escape: () => { if (menuEl) closeMenu(); else if (st.shown.cn) showWin("cn", false); },
       };
       if (map[k]) {
         e.preventDefault();

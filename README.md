@@ -37,12 +37,13 @@ equalizer-bars button in Spotify's top bar.
 
 | Window | What it does |
 |---|---|
-| **Main player** | 7-segment time (click to show time remaining), scrolling title, spectrum analyser or oscilloscope driven by Spotify's audio analysis of the track, bitrate and sample rate, the Spotify Connect device it plays on, seek and volume sliders, Like, shuffle, repeat (all / one), previous / play / pause / stop / next, and open (search). |
-| **Equalizer** | Spotify's own equalizer: on/off, its 6 bands (60 Hz to 15 kHz, ±12 dB), a curve display and presets (Rock, Metal, Pop, Dance, Classical, Jazz, Bass Boost, Treble Boost, Vocal, Loudness, Small Speakers, Spoken Word). |
+| **Main player** | 7-segment time (click to show time remaining), scrolling title, spectrum analyser or oscilloscope driven by Spotify's audio analysis of the track, bitrate and sample rate, a **Playing on** bar that lights up green when music plays on another device (click it to choose a device), seek and volume sliders, Like, shuffle, repeat (all / one), previous / play / pause / stop / next, and open (search). |
+| **Equalizer** | Spotify's own equalizer: on/off, its 6 bands (60 Hz to 15 kHz, ±12 dB), a curve display and presets (Rock, Metal, Pop, Dance, Classical, Jazz, Bass Boost, Treble Boost, Vocal, Loudness, Small Speakers, Spoken Word). Grays out while music plays on another device, because Spotify's equalizer only shapes this computer's sound; your settings come back when you play here again. |
 | **Playlist editor** | The playlist, album, artist or Liked Songs you're playing, numbered, with the current track in white and queued tracks on top. Double-click to play; right-click to queue, like or remove; total and selected time. |
-| **Media library** | Recently played, Liked Songs, Playlists, Albums, Artists, Podcasts, Search, Lyrics, Spotify Connect devices (double-click to move playback there) and track info. Album art of the current track. |
+| **Media library** | **Home** (Spotify's own personalised recommendations: Made For you, your top mixes, More like…, with Music / All / Podcasts), Recently played, Liked Songs, Playlists, Albums, Artists, Podcasts, Search, Lyrics, Spotify Connect devices and track info. Every playlist, album, artist and show has its picture; the picture panel shows the selected one, or the playing track. |
 | **Now playing** | Big cover art, or synced lyrics that follow the song (click a line to jump to it). |
 | **Visualizer** | Bars with falling peaks, mirror, scope and fire modes. Resizable. |
+| **Devices** | Spotify Connect, as a pop-up window from the Playing on bar: the current device with its volume, every other device (click to move playback there), Refresh, This computer, and right-click to choose Spotify Connect or Google Cast, or to log a device out. `Esc` closes it. |
 
 Windows move by their title bar and snap to each other and to the screen edges. Double-click a title bar
 to roll a window up. The playlist, library, Now Playing and visualizer windows resize from their
@@ -164,6 +165,7 @@ signature.
 | Switch between SpotyAmp and normal Spotify | `Ctrl+Alt+W` (more ways: [Switch](#switch-between-spotyamp-and-normal-spotify)) |
 | Open a song, album or playlist in normal Spotify | Right-click it > **Show in normal Spotify** (switch back with `Ctrl+Alt+W`) |
 | Show or hide a window, reset the layout | **O** button on the main window |
+| Play on another device (TV, speaker, phone) | Click the **Playing on** bar in the main window, then the device |
 | See what is installed | `spotyamp status` |
 
 ## Update SpotyAmp
@@ -244,8 +246,8 @@ positions, chosen modes) in the Spotify app's local storage, under keys starting
   not a live FFT. Podcasts and local files have no analysis and get a generic animation.
 - **Equalizer**: Spotify's equalizer has 6 bands, so SpotyAmp shows 6, not the classic 10. It only
   affects playback on this computer, not on Connect devices.
-- **Home**: Spotify's personalised Home shelves aren't available to extensions; **Recently played** takes
-  its place.
+- **Devices**: Jams (group sessions) and the sleep timer for other devices aren't in the Devices window;
+  use normal Spotify for those.
 
 ## Development
 
