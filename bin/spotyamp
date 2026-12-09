@@ -1,0 +1,94 @@
+#!/bin/bash
+# spotyamp: install, switch on/off and check the SpotyAmp interface for the Spotify desktop app.
+#
+#   spotyamp install   copy the extension into Spicetify and patch Spotify (restarts Spotify)
+#   spotyamp on        same as install, without copying again
+#   spotyamp reload    re-apply after editing extension/spotyamp.js (restarts Spotify)
+#   spotyamp off       restore stock Spotify, with no Spicetify changes at all (restarts Spotify)
+#   spotyamp status    show what is active
+#
+# Inside Spotify, switch between SpotyAmp and the normal Spotify interface at any time with
+# Ctrl+Alt+W, or with the equalizer-bars button in Spotify's top bar. No restart needed.
+set -euo pipefail
+
+EXT=spotyamp.js
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")" && pwd)"
+SRC="$HERE/../extension/$EXT"
+
+need_spicetify() {
+  if ! command -v spicetify >/dev/null 2>&1; then
+    echo "Spicetify is not installed. Install it first:"
+    echo "  macOS (Homebrew):  brew install spicetify-cli"
+    echo "  other systems:     https://spicetify.app/docs/getting-started"
+    exit 1
+  fi
+}
+
+backed_up() {
+  local v
+  v=$(awk -F'=' '/^\[Backup\]/{b=1;next} /^\[/{b=0} b && $1 ~ /^version/ {gsub(/ /,"",$2); print $2}' \
+    "$(spicetify -c)")
+  [ -n "$v" ]
+}
+
+configure() {
+  # SpotyAmp is an extension that draws its own windows: no theme CSS, no colour changes.
+  spicetify config inject_css 0 replace_colors 0 >/dev/null
+  grep -q "^extensions.*$EXT" "$(spicetify -c)" || spicetify config extensions "$EXT" >/dev/null
+}
+
+copy_ext() {
+  [ -f "$SRC" ] || { echo "Cannot find $SRC"; exit 1; }
+  mkdir -p "$(spicetify path userdata)/Extensions"
+  cp "$SRC" "$(spicetify path userdata)/Extensions/$EXT"
+}
+
+apply() {
+  if ! out=$( { if backed_up; then spicetify apply; else spicetify backup apply; fi; } 2>&1 ); then
+    echo "$out" | sed $'s/\x1b\\[[0-9;]*m//g' | tail -5
+    if echo "$out" | grep -q "Cannot write to Spotify"; then
+      echo
+      echo "macOS blocked the change. Allow the app you ran this from (Terminal, or the SpotyAmp Switch app) in"
+      echo "System Settings > Privacy & Security > App Management, then quit and reopen it and run again."
+    fi
+    exit 1
+  fi
+  echo "SpotyAmp is on. Switch with Ctrl+Alt+W inside Spotify."
+}
+
+case "${1:-status}" in
+  install)
+    need_spicetify
+    copy_ext
+    configure
+    apply
+    ;;
+  on)
+    need_spicetify
+    configure
+    apply
+    ;;
+  reload)
+    need_spicetify
+    copy_ext
+    configure
+    spicetify apply
+    ;;
+  off)
+    need_spicetify
+    spicetify restore
+    ;;
+  status)
+    need_spicetify
+    if grep -q "^extensions.*$EXT" "$(spicetify -c)" && [ -f "$(spicetify path userdata)/Extensions/$EXT" ]; then
+      echo "SpotyAmp is installed in Spicetify."
+      echo "Switch SpotyAmp <-> normal Spotify inside Spotify: Ctrl+Alt+W, or the equalizer-bars button in the top bar."
+    else
+      echo "SpotyAmp is not installed. Run: spotyamp install"
+    fi
+    ;;
+  *)
+    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac
