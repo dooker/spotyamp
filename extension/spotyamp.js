@@ -1772,18 +1772,20 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       return volStep(-Math.sign(e.deltaY));
     }
     const now = Date.now();
-    if (now - (st.wheelAt || 0) > 250) st.wheelAcc = 0;
+    const fresh = now - (st.wheelAt || 0) > 250; // the start of a gesture (or a single wheel notch)
+    if (fresh) st.wheelAcc = 0;
     st.wheelAt = now;
     const d = e.deltaY;
-    if (Math.abs(d) >= 40) {
-      st.wheelAcc = 0; // a mouse wheel notch: exactly one step
-      return volStep(-Math.sign(d));
-    }
-    // trackpad: small movements add up, every 100 px is a step, and the rest carries over to the next one
-    // (a change of direction starts again)
+    // pixels (trackpads, and mouse wheels in pixels): every 100 px is a step and the rest carries over, so a
+    // movement gives the same steps however it is split into events. A change of direction starts again.
     if (Math.sign(st.wheelAcc || 0) === -Math.sign(d)) st.wheelAcc = 0;
     st.wheelAcc = (st.wheelAcc || 0) + d;
-    const steps = Math.trunc(st.wheelAcc / 100);
+    let steps = Math.trunc(st.wheelAcc / 100);
+    if (!steps && fresh && Math.abs(d) >= 40) {
+      // a single wheel notch smaller than a step still moves the volume one step
+      st.wheelAcc = 0;
+      return volStep(-Math.sign(d));
+    }
     if (!steps) return;
     st.wheelAcc -= steps * 100;
     volStep(-steps);
