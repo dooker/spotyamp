@@ -223,6 +223,28 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-synced.on{color:var(--g)}
 .sa-win[data-win=np] .sa-body,.sa-win[data-win=vz] .sa-body{top:calc(29px*var(--z))}
 .sa-win[data-win=vz] canvas{position:absolute;inset:0;width:100%;height:100%;background:#000;box-shadow:inset 1px 1px 0 var(--bd)}
+.sa-win[data-win=vz] canvas.sa-md,.sa-md-osd{display:none}
+.sa-win[data-win=vz].sa-md-on canvas.sa-md{display:block}
+.sa-win[data-win=vz].sa-md-on .sa-md-osd{display:block}
+.sa-win[data-win=vz].sa-md-on .sa-body > canvas:first-child{visibility:hidden}
+.sa-md-osd{position:absolute;inset:0;pointer-events:none;overflow:hidden;font:bold 13px Arial;color:#fff;text-shadow:1px 1px 0 #000,0 0 4px #000}
+.sa-md-osd .name,.sa-md-osd .note{position:absolute;right:8px;top:6px;opacity:0}
+.sa-md-osd .note{top:24px;color:#ffd860}
+.sa-md-osd .fade{animation:sa-md-fade 3.5s ease-out forwards}
+@keyframes sa-md-fade{0%,70%{opacity:1}100%{opacity:0}}
+.sa-md-osd .info{position:absolute;left:8px;bottom:6px}
+.sa-md-osd .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#3fbf3f;font:bold 12px "Courier New",monospace}
+.sa-md-osd .title-anim{position:absolute;left:12%;right:12%;top:50%;text-align:center;font:bold 20px/26px Arial;animation:sa-md-title 5s ease-out forwards}
+@keyframes sa-md-title{0%{transform:translateY(-50%) scale(.2);opacity:0}15%{opacity:1}70%{transform:translateY(-50%) scale(1.08);opacity:1}100%{transform:translateY(-50%) scale(1.2);opacity:0}}
+.sa-md-osd .panel{position:absolute;left:10px;top:10px;bottom:10px;max-width:70%;background:rgba(0,0,0,.78);border:1px solid #3a3a52;padding:6px 10px;
+  font:12px/17px Arial;pointer-events:auto;overflow:auto;text-shadow:none}
+.sa-md-osd .panel .hd{color:var(--gold);font-weight:bold;margin-bottom:4px}
+.sa-md-osd .panel b{display:inline-block;width:110px;color:#3fbf3f}
+.sa-md-osd .panel.list div{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sa-md-osd .panel.list div:hover{background:#1a1a2a}
+.sa-md-osd .panel.list div.cur{color:#ffd860}
+.sa-win[data-win=vz].sa-md-full .sa-body{position:fixed;inset:0;z-index:5;left:0;right:0;top:0;bottom:0}
+.sa-body:fullscreen{background:#000}
 /* playing-on bar (main window) */
 .sa-cast{position:absolute;left:110px;top:49px;width:156px;height:9px;background:#000;cursor:pointer;overflow:hidden;white-space:nowrap;
   box-shadow:inset 1px 1px 0 var(--bd),inset -1px -1px 0 #3a3a52;font:bold 6px/9px Tahoma,Arial;letter-spacing:.5px;color:#3f6f3f;padding:0 3px}
@@ -491,11 +513,13 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   // ---------- visualizer ----------
   W.vz = h("div", { class: "sa-win sa-pwin", "data-win": "vz" });
   W.vz.append(titleBar("VISUALIZER", "vz"));
-  const vzModes = [["bars", "BARS"], ["mirror", "MIRROR"], ["scope", "SCOPE"], ["fire", "FIRE"]];
+  const vzModes = [["bars", "BARS"], ["mirror", "MIRROR"], ["scope", "SCOPE"], ["fire", "FIRE"], ["milkdrop", "MILKDROP"]];
   const vzBtns = vzModes.map(([k, lab]) => h("div", { class: "sa-fbtn", "data-mode": k, onclick: () => setVzMode(k) }, h("span", {}, h("span", { class: "sa-led" }), lab)));
   W.vz.append(h("div", { class: "sa-tabs" }, ...vzBtns, h("div", { class: "sp" })));
   const vzCanvas = h("canvas", { width: 600, height: 300 });
-  W.vz.append(h("div", { class: "sa-body" }, vzCanvas), h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd", style: { justifyContent: "flex-start" } }, "SPOTIFY AUDIO ANALYSIS")), h("div", { class: "sa-grip", "data-resize": "vz" }));
+  const mdCanvas = h("canvas", { class: "sa-md" });
+  const mdOsd = h("div", { class: "sa-md-osd" });
+  W.vz.append(h("div", { class: "sa-body" }, vzCanvas, mdCanvas, mdOsd), h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd", style: { justifyContent: "flex-start" } }, "SPOTIFY AUDIO ANALYSIS")), h("div", { class: "sa-grip", "data-resize": "vz" }));
   const vzFoot = W.vz.querySelector(".sa-foot .sa-flcd");
 
   // ---------- devices (Spotify Connect) ----------
@@ -981,12 +1005,16 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       // the next frame drawn reconnects
       if (performance.now() - live.tickAt > 1000) return closeLive();
       const f = new Float32Array(e.data);
-      if (f[0] !== 1) return;
+      if (f[0] !== 1 && f[0] !== 2) return;
       const nb = f[3] | 0, nw = f[4] | 0;
       live.status = f[1];
       live.level = f[5];
       live.bands = f.subarray(6, 6 + nb);
       live.wave = f.subarray(6 + nb, 6 + nb + nw);
+      // version 2: the last samples of each channel (MilkDrop); a version 1 helper has none
+      const o = 6 + nb + nw, ns = f[0] === 2 ? f[o] | 0 : 0;
+      live.left = ns ? f.subarray(o + 1, o + 1 + ns) : null;
+      live.right = ns ? f.subarray(o + 1 + ns, o + 1 + 2 * ns) : null;
       live.at = performance.now();
       live.fails = 0;
       if (live.level > 1e-4) live.quietSince = 0;
@@ -2009,6 +2037,227 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     st.vzMode = m;
     store.set("vzMode", m);
     vzBtns.forEach((b) => b.querySelector(".sa-led").classList.toggle("on", b.dataset.mode === m));
+    const on = m === "milkdrop";
+    W.vz.classList.toggle("sa-md-on", on);
+    if (on) mdLoad();
+    else mdOverlay(null);
+  }
+
+  // ------------------------------------------------------------------ MilkDrop
+  // butterchurn (a WebGL MilkDrop) and its presets live in spotyamp-milkdrop.js, run only once MILKDROP is
+  // first opened. Sound: the helper's stereo samples when live audio runs (version 2 frames), otherwise a
+  // waveform made up from Spotify's audio analysis, so it still moves for songs playing on another device.
+  const md = {
+    viz: null, presets: null, names: [], idx: -1, back: [], failed: null, loading: null, errors: 0,
+    nextAt: 0, changedAt: 0, bassAvg: 0, focus: false, osdT: 0, size: "",
+    cfg: Object.assign({ locked: false, random: true, showName: true, showTitle: false, showTime: false, preset: null }, store.get("milkdrop", {})),
+  };
+  const mdSave = () => store.set("milkdrop", md.cfg);
+  const BLEND = 2.7; // seconds, a soft change
+  function mdLoad() {
+    if (md.viz || md.failed || md.loading) return md.loading;
+    md.loading = (async () => {
+      try {
+        if (!document.createElement("canvas").getContext("webgl2")) throw new Error("This computer's graphics can't run MILKDROP (no WebGL 2).");
+        if (!window.SpotyAmpMilkdrop)
+          await new Promise((res, rej) => {
+            const sc = h("script", { src: "extensions/spotyamp-milkdrop.js" });
+            sc.onload = res;
+            sc.onerror = () => rej(new Error("spotyamp-milkdrop.js is missing. Run: spotyamp install"));
+            document.head.append(sc);
+          });
+        const lib = window.SpotyAmpMilkdrop();
+        // butterchurn wants an AudioContext; nothing is connected to it (the sound comes in render())
+        md.viz = lib.butterchurn.createVisualizer(new AudioContext(), mdCanvas, { width: 320, height: 240, pixelRatio: devicePixelRatio || 1, textureRatio: 1 });
+        md.presets = lib.presets.getPresets();
+        md.names = Object.keys(md.presets).sort((a, b) => a.localeCompare(b));
+        const i = md.names.indexOf(md.cfg.preset);
+        mdGo(i >= 0 ? i : mdPick(), 0, false);
+      } catch (e) {
+        md.failed = String(e?.message || e);
+        mdOsd.replaceChildren(h("div", { class: "msg" }, md.failed));
+      } finally {
+        md.loading = null;
+      }
+    })();
+    return md.loading;
+  }
+  const mdPick = () => {
+    const n = md.names.length;
+    if (!md.cfg.random) return (md.idx + 1) % n;
+    let i;
+    do i = Math.floor(Math.random() * n); while (n > 1 && i === md.idx);
+    return i;
+  };
+  function mdGo(i, blend, remember = true) {
+    const name = md.names[i];
+    if (!name) return;
+    try {
+      md.viz.loadPreset(md.presets[name], blend);
+    } catch {
+      return mdBad(name);
+    }
+    if (remember && md.idx >= 0) md.back = [...md.back.slice(-49), md.idx];
+    md.idx = i;
+    md.cfg.preset = name;
+    mdSave();
+    md.changedAt = performance.now();
+    md.nextAt = md.changedAt + 15000 + Math.random() * 5000; // every 15-20 s
+    if (md.cfg.showName) mdFlash(name);
+  }
+  // a preset that doesn't compile or draw is skipped; after five in a row MILKDROP gives up
+  function mdBad(name) {
+    if (++md.errors >= 5) {
+      md.failed = "MILKDROP stopped: presets failed to draw on this computer.";
+      mdOsd.replaceChildren(h("div", { class: "msg" }, md.failed));
+      return;
+    }
+    toast("Skipped a preset that failed: " + name);
+    mdGo(mdPick(), 0);
+  }
+  function mdFlash(text, cls = "name") {
+    let el = mdOsd.querySelector("." + cls);
+    if (!el) mdOsd.append((el = h("div", { class: cls })));
+    el.textContent = text;
+    el.classList.remove("fade");
+    void el.offsetWidth;
+    el.classList.add("fade");
+  }
+  // the song title animation: the title grows out of the middle and fades
+  function mdTitle() {
+    const it = S.Player.data?.item;
+    if (!it || st.vzMode !== "milkdrop") return;
+    mdOsd.querySelector(".title-anim")?.remove();
+    mdOsd.append(h("div", { class: "title-anim" }, [artistsOf(it), it.name].filter(Boolean).join(" - ")));
+  }
+  // sound for this frame: 1024 samples per channel as bytes centred on 128, like WebAudio's analyser
+  const mdL = new Uint8Array(1024), mdR = new Uint8Array(1024), mdM = new Uint8Array(1024);
+  let mdPhase = 0;
+  function mdAudio(t) {
+    const toByte = (x) => Math.max(0, Math.min(255, 128 + Math.round(x * 128)));
+    if (liveOK() && live.left?.length) {
+      const L = live.left, R = live.right, n = L.length;
+      for (let i = 0; i < 1024; i++) {
+        const k = Math.floor((i * n) / 1024);
+        mdL[i] = toByte(L[k]);
+        mdR[i] = toByte(R[k]);
+        mdM[i] = toByte(0.5 * (L[k] + R[k]));
+      }
+      return live.bands ? (live.bands[1] + live.bands[2] + live.bands[3]) / 3 : 0;
+    }
+    if (!S.Player.isPlaying()) {
+      mdL.fill(128); mdR.fill(128); mdM.fill(128);
+      return 0;
+    }
+    // made up from the analysis: one sine per band, louder bands stronger, phases drifting with time
+    const b = bandValues(t, 12);
+    mdPhase += 0.37;
+    let sum = 0;
+    for (let k = 0; k < 12; k++) sum += b[k];
+    const g = sum > 0 ? 0.9 / Math.max(1, sum * 0.5) : 0;
+    for (let i = 0; i < 1024; i++) {
+      let l = 0, r = 0;
+      for (let k = 0; k < 12; k++) {
+        const w = (2 * Math.PI * (k + 1) * (k + 1) * i) / 1024;
+        l += b[k] * Math.sin(w + mdPhase * (k + 1));
+        r += b[k] * Math.sin(w + mdPhase * (k + 1) + k * 0.4);
+      }
+      mdL[i] = toByte(l * g);
+      mdR[i] = toByte(r * g);
+      mdM[i] = toByte(0.5 * (l + r) * g);
+    }
+    return (b[0] + b[1]) / 2;
+  }
+  function drawMilkdrop(W2, H2) {
+    if (!md.viz || md.failed) return;
+    const lbl = "MILKDROP  \u2014  " + (liveOK() ? "LIVE AUDIO" : "SPOTIFY AUDIO ANALYSIS") + (md.focus ? "  \u2014  F1: KEYS" : "  \u2014  CLICK FOR KEYS, DOUBLE-CLICK: FULL SCREEN");
+    if (vzFoot.textContent !== lbl) vzFoot.textContent = lbl;
+    const pr = devicePixelRatio || 1;
+    const size = W2 + "x" + H2 + "@" + pr;
+    if (md.size !== size) {
+      md.size = size;
+      mdCanvas.width = Math.round(W2 * pr);
+      mdCanvas.height = Math.round(H2 * pr);
+      md.viz.setRendererSize(Math.round(W2 * pr), Math.round(H2 * pr));
+    }
+    const now = performance.now();
+    const bass = mdAudio(S.Player.getProgress() / 1000);
+    md.bassAvg = md.bassAvg * 0.97 + bass * 0.03;
+    if (!md.cfg.locked && S.Player.isPlaying()) {
+      // a loud beat well above the recent average is a hard cut; otherwise a blended change every 15-20 s
+      if (now - md.changedAt > 10000 && bass > 0.55 && bass > md.bassAvg * 1.7) mdGo(mdPick(), 0);
+      else if (now > md.nextAt) mdGo(mdPick(), BLEND);
+    }
+    try {
+      md.viz.render({ audioLevels: { timeByteArray: mdM, timeByteArrayL: mdL, timeByteArrayR: mdR } });
+      md.errors = 0;
+    } catch {
+      mdBad(md.names[md.idx]);
+    }
+    if (md.cfg.showTime || md.cfg.showTitle) {
+      const it = S.Player.data?.item;
+      const txt = [md.cfg.showTitle && it ? [artistsOf(it), it.name].filter(Boolean).join(" - ") : "", md.cfg.showTime ? fmt(S.Player.getProgress()) + " / " + fmt(S.Player.getDuration()) : ""].filter(Boolean).join("     ");
+      let el = mdOsd.querySelector(".info");
+      if (!el) mdOsd.append((el = h("div", { class: "info" })));
+      if (el.textContent !== txt) el.textContent = txt;
+    } else mdOsd.querySelector(".info")?.remove();
+  }
+  // overlays: the key list (F1) and the preset list (L)
+  function mdOverlay(kind) {
+    mdOsd.querySelector(".panel")?.remove();
+    if (!kind || md.overlay === kind) return (md.overlay = null);
+    md.overlay = kind;
+    if (kind === "help") {
+      const rows = [
+        ["Space", "next preset (blended)"], ["H", "next preset (hard cut)"], ["Backspace", "previous preset"],
+        ["Scroll Lock / K", "lock the preset " + (md.cfg.locked ? "(locked)" : "")], ["R", "random or in order (" + (md.cfg.random ? "random" : "in order") + ")"],
+        ["L", "preset list"], ["T", "song title animation"], ["F2 / F3 / F4", "song title / time / preset name"],
+        ["Double-click", "full screen"], ["Esc", "close / leave full screen"],
+      ];
+      mdOsd.append(h("div", { class: "panel" }, h("div", { class: "hd" }, "MILKDROP KEYS"), ...rows.map(([k, v]) => h("div", {}, h("b", {}, k), v))));
+    } else {
+      const list = h("div", { class: "panel list" }, h("div", { class: "hd" }, `PRESETS (${md.names.length}): CLICK TO LOAD`));
+      md.names.forEach((n, i) => list.append(h("div", { class: i === md.idx ? "cur" : "", onclick: () => { mdGo(i, BLEND); mdOverlay(null); } }, n)));
+      mdOsd.append(list);
+      list.querySelector(".cur")?.scrollIntoView({ block: "center" });
+    }
+  }
+  const mdFull = () => document.fullscreenElement === mdCanvas.parentElement || W.vz.classList.contains("sa-md-full");
+  function mdToggleFull() {
+    const body = mdCanvas.parentElement;
+    if (mdFull()) {
+      W.vz.classList.remove("sa-md-full");
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    } else if (body.requestFullscreen) body.requestFullscreen().catch(() => W.vz.classList.add("sa-md-full"));
+    else W.vz.classList.add("sa-md-full");
+  }
+  mdCanvas.addEventListener("dblclick", mdToggleFull);
+  // MilkDrop's keys work after a click in the Visualizer (or in full screen), so Space, R and L keep their
+  // player meanings everywhere else
+  addEventListener("mousedown", (e) => (md.focus = st.vzMode === "milkdrop" && !!e.target.closest?.('[data-win="vz"] .sa-body')), true);
+  function mdKey(e, k) {
+    if (st.vzMode !== "milkdrop" || !md.viz || !(md.focus || mdFull())) return false;
+    const toggle = (key, label) => { md.cfg[key] = !md.cfg[key]; mdSave(); mdFlash(label + (md.cfg[key] ? " ON" : " OFF"), "note"); };
+    const map = {
+      " ": () => mdGo(mdPick(), BLEND),
+      h: () => mdGo(mdPick(), 0),
+      backspace: () => { const i = md.back.pop(); if (i != null) mdGo(i, BLEND, false); },
+      scrolllock: () => toggle("locked", "PRESET LOCK"),
+      k: () => toggle("locked", "PRESET LOCK"),
+      r: () => { md.cfg.random = !md.cfg.random; mdSave(); mdFlash(md.cfg.random ? "RANDOM ORDER" : "PRESETS IN ORDER", "note"); },
+      l: () => mdOverlay("list"),
+      t: () => mdTitle(),
+      f1: () => mdOverlay("help"),
+      f2: () => toggle("showTitle", "SONG TITLE"),
+      f3: () => toggle("showTime", "SONG TIME"),
+      f4: () => toggle("showName", "PRESET NAME"),
+      escape: () => (md.overlay ? mdOverlay(null) : mdFull() ? mdToggleFull() : (md.focus = false)),
+    };
+    if (!map[k]) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    map[k]();
+    return true;
   }
   const vzc = vzCanvas.getContext("2d");
   let vzBars = new Float32Array(64), vzPeaks = new Float32Array(64), vzFire = null;
@@ -2028,6 +2277,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       vzPeaks[i] = vzBars[i] >= vzPeaks[i] ? vzBars[i] : Math.max(0, vzPeaks[i] - 0.006);
     }
     const m = st.vzMode;
+    if (m === "milkdrop") return drawMilkdrop(W2, H2);
     if (m === "fire") {
       vzc.fillStyle = "rgba(0,0,0,0.18)";
       vzc.fillRect(0, 0, W2, H2);
@@ -2087,6 +2337,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       if (st.mode !== "classic" || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target.closest?.("input, textarea, [contenteditable]")) return;
       const k = e.key.toLowerCase();
+      if (mdKey(e, k)) return;
       const map = {
         z: () => S.Player.back(),
         x: () => S.Player.play(),
@@ -2119,6 +2370,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (uri === st.lastTrackUri) return;
     st.lastTrackUri = uri;
     loadAudio();
+    if (md.viz) setTimeout(mdTitle, 600);
     updateArt();
     if (st.lyricTicker || st.ml.view === "lyrics" || st.npTab === "lyrics") loadLyrics().then(renderNp);
     renderNp();

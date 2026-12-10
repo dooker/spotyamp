@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **MILKDROP** in the Visualizer: 98 MilkDrop presets through butterchurn, with random changes and blends,
+  hard cuts on beats, the classic keys, preset name and song title on screen, and full screen on
+  double-click. SpotyAmp Audio now also sends both channels' raw samples for it (frame version 2;
+  run `spotyamp audio-on` again to update the helper).
 - Devices window (Spotify Connect) as a pop-up from a new **Playing on** bar in the main window: current
   device and its volume, other devices to switch to, Refresh, This computer, Spotify Connect or Google
   Cast per device, log a device out. The bar turns green while music plays on another device.

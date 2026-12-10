@@ -26,6 +26,7 @@ equalizer-bars button in Spotify's top bar.
 - [Requirements](#requirements)
 - [Install](#install) (macOS; untested manual steps for other systems)
 - [First run on macOS](#first-run-on-macos-cannot-write-to-spotifys-application-files)
+- [MILKDROP](#milkdrop)
 - [Everyday use](#everyday-use)
 - [Update SpotyAmp](#update-spotyamp)
 - [After Spotify updates itself](#after-spotify-updates-itself)
@@ -221,6 +222,33 @@ While it listens, macOS may show a recording indicator in the menu bar or Contro
   again and choose Allow.
 - **Remove the helper completely:** `spotyamp audio-off` (stops it, removes the app and the login item).
   Then remove its leftover entry in the same settings list with **−**.
+
+## MILKDROP
+
+The Visualizer's **MILKDROP** button runs MilkDrop presets (98 of them, through
+[butterchurn](https://github.com/jberg/butterchurn), a WebGL version of MilkDrop). It changes preset every
+15-20 seconds with a blend, and cuts hard on a loud beat.
+
+- **Sound:** with [SpotyAmp Audio](#real-spectrum-analyser-optional-macos-144) it reacts to the real sound
+  (both channels). Without it, or while music plays on another device, it uses Spotify's audio analysis.
+  If you installed SpotyAmp Audio before MILKDROP existed, run `spotyamp audio-on` again for stereo sound.
+- **Full screen:** double-click it. Esc goes back.
+- **Keys:** click into the Visualizer first. Then Space, R and L belong to MILKDROP until you click
+  elsewhere.
+
+| Key | Does |
+|---|---|
+| Space | next preset (blended) |
+| H | next preset (hard cut) |
+| Backspace | previous preset |
+| Scroll Lock or K | lock the preset |
+| R | random order or in order |
+| L | preset list |
+| T | song title animation |
+| F1 | the key list |
+| F2 / F3 / F4 | show the song title / time / preset name |
+
+Your preset, lock, order and display choices are remembered.
 
 ## Everyday use
 

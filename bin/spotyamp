@@ -14,6 +14,7 @@
 set -euo pipefail
 
 EXT=spotyamp.js
+MD=spotyamp-milkdrop.js # the MILKDROP visualizer's third-party code, run only when MILKDROP is opened
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")" && pwd)"
 SRC="$HERE/../extension/$EXT"
 
@@ -37,12 +38,14 @@ configure() {
   # SpotyAmp is an extension that draws its own windows: no theme CSS, no colour changes.
   spicetify config inject_css 0 replace_colors 0 >/dev/null
   grep -q "^extensions.*$EXT" "$(spicetify -c)" || spicetify config extensions "$EXT" >/dev/null
+  grep -q "^extensions.*$MD" "$(spicetify -c)" || spicetify config extensions "$MD" >/dev/null
 }
 
 copy_ext() {
   [ -f "$SRC" ] || { echo "Cannot find $SRC"; exit 1; }
   mkdir -p "$(spicetify path userdata)/Extensions"
   cp "$SRC" "$(spicetify path userdata)/Extensions/$EXT"
+  cp "$HERE/../extension/$MD" "$(spicetify path userdata)/Extensions/$MD"
 }
 
 apply() {
