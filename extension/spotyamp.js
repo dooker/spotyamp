@@ -1600,7 +1600,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const r = plRow(i);
     if (!r) return;
     try {
-      if (st.pl.ctxRows && st.pl.ctxUri && !(typeof i === "string")) {
+      // i comes from data-i, always a string: "12" for a row of the playlist, "q0" for a queued one
+      if (st.pl.ctxRows && st.pl.ctxUri && !String(i).startsWith("q")) {
         await S.Player.playUri(st.pl.ctxUri, {}, { skipTo: { uri: r.uri, uid: r.uid, index: +i } });
       } else if (P.PlayerAPI.skipTo && r.uid) {
         await P.PlayerAPI.skipTo({ uri: r.uri, uid: r.uid });
