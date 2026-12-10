@@ -2302,6 +2302,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   mdCanvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault(); // allows the context to be restored
     md.lost = true;
+    if (mdFull()) mdToggleFull(); // MILKDROP's keys (Esc) need a renderer: don't leave full screen stuck over the controls
     md.viz = null;
     md.size = "";
     mdShow(); // the previous mode draws meanwhile
