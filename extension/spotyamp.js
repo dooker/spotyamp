@@ -2343,6 +2343,13 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const uri = S.Player.data?.item?.uri;
     if (uri === st.lastTrackUri) return;
     st.lastTrackUri = uri;
+    // a switch to video or audio asked for on the previous item doesn't carry over: follow the new item's
+    // actual state now, without a "didn't switch" notice
+    if (st.vzPending || st.vzWant != null) {
+      st.vzPending = null;
+      st.vzWant = null;
+      syncVideo();
+    }
     loadHero();
     loadAudio();
     updateArt();
