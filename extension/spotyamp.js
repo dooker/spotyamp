@@ -926,10 +926,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       { label: "Lyrics", fn: () => openML("lyrics") },
       { label: "Reset window layout", fn: () => { st.layout = defaultLayout(); st.shade = {}; store.set("shade", {}); saveLayout(); applyLayout(); } },
       "-",
+      // the keys are on About's Keys tab
       { label: "About SpotyAmp\u2026\tbuild " + (BUILD ? BUILD.date : "?"), fn: () => openAbout() },
-      "-",
-      { label: "Keyboard: Z prev  X play  C pause  V stop  B next", disabled: true },
-      { label: "←/→ seek  ↑/↓ volume  J search  L library", disabled: true },
     ]);
   }
 
