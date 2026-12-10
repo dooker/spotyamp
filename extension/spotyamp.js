@@ -2028,6 +2028,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         npCanvas.style.display = "none"; // the photo shows until the new clip is ready
         loadCanvasClip(hero.canvas).catch(() => {
           if (npCanvas.dataset.src !== hero.canvas) return;
+          delete npCanvas.dataset.src; // coming back to this song tries again
           if (st.hero?.canvas === hero.canvas) st.hero.canvas = null; // unplayable: the photo instead
           renderNp();
         });
@@ -2088,6 +2089,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     npCanvas.pause();
     npCanvas.style.display = "none";
     delete npCanvas.dataset.ready;
+    delete npCanvas.dataset.src; // coming back to this song tries again
     if (st.hero?.canvas === id) st.hero.canvas = null;
     renderNp();
   }
@@ -2173,9 +2175,15 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       // still switching
     } else {
       st.vzPending = null;
-      // the user changed their mind while Spotify was switching: switch again now
-      if (st.vzWant != null && st.vzWant !== vs.on && (st.vzWant ? vs.can : vs.on)) return sendSwitch(st.vzWant);
+      // the user changed their mind while Spotify was switching: switch again now (only then; a request
+      // Spotify didn't carry out is not repeated)
+      const want = st.vzWant;
       st.vzWant = null;
+      if (pend && want != null && want !== pend.video && want !== vs.on && (want ? vs.can : vs.on)) {
+        st.vzWant = want;
+        return sendSwitch(want);
+      }
+      if (pend && pend.video !== vs.on) toast(pend.video ? "Spotify didn't switch to video" : "Spotify didn't switch to audio");
       if (vs.on && st.vzMode !== "video") setVzMode("video", true);
       else if (!vs.on && st.vzMode === "video") setVzMode(st.vzAudio || "bars", true);
     }
