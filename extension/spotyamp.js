@@ -225,7 +225,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-win[data-win=vz] canvas{position:absolute;inset:0;width:100%;height:100%;background:#000;box-shadow:inset 1px 1px 0 var(--bd)}
 .sa-win[data-win=vz] canvas.sa-md,.sa-md-osd{display:none}
 .sa-win[data-win=vz].sa-md-on canvas.sa-md{display:block}
-.sa-win[data-win=vz].sa-md-on .sa-md-osd{display:block}
+.sa-win[data-win=vz].sa-md-on .sa-md-osd,.sa-win[data-win=vz].sa-md-loading .sa-md-osd{display:block}
 .sa-win[data-win=vz].sa-md-on .sa-body > canvas:first-child{visibility:hidden}
 .sa-md-osd{position:absolute;inset:0;pointer-events:none;overflow:hidden;font:bold 13px Arial;color:#fff;text-shadow:1px 1px 0 #000,0 0 4px #000}
 .sa-md-osd .name,.sa-md-osd .note{position:absolute;right:8px;top:6px;opacity:0}
@@ -2045,9 +2045,15 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     store.set("vzMode", m);
     vzBtns.forEach((b) => b.querySelector(".sa-led").classList.toggle("on", b.dataset.mode === m));
     const on = m === "milkdrop";
-    W.vz.classList.toggle("sa-md-on", on);
+    mdShow();
     if (on) mdLoad();
     else mdOverlay(null);
+  }
+  // MILKDROP's canvas replaces the previous mode only once it draws; until then that mode keeps drawing
+  function mdShow() {
+    const on = st.vzMode === "milkdrop";
+    W.vz.classList.toggle("sa-md-on", on && !!md.viz);
+    W.vz.classList.toggle("sa-md-loading", on && !md.viz);
   }
   queueMicrotask(() => {
     const b = vzBtns.find((x) => x.dataset.mode === "milkdrop");
@@ -2065,8 +2071,17 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   };
   const mdSave = () => store.set("milkdrop", md.cfg);
   const BLEND = 2.7; // seconds, a soft change
+  // MILKDROP gave up: say why, and go back to the previous mode
+  function mdGiveUp(why) {
+    md.failed = why;
+    md.viz = null;
+    mdOsd.replaceChildren();
+    toast(why);
+    if (st.vzMode === "milkdrop") setVzMode(md.prevMode || "bars");
+    else mdShow();
+  }
   function mdLoad() {
-    if (md.viz || md.failed || md.loading) return md.loading;
+    if (md.viz || md.failed || md.loading || md.lost) return md.loading;
     mdOsd.replaceChildren(h("div", { class: "msg" }, "LOADING MILKDROP\u2026"));
     md.loading = (async () => {
       try {
@@ -2084,16 +2099,16 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         const ac = new AudioContext();
         ac.suspend().catch(() => {});
         md.viz = lib.butterchurn.createVisualizer(ac, mdCanvas, { width: 320, height: 240, pixelRatio: 1, textureRatio: 1 });
+        mdWatchShaders(); // after butterchurn made its context (with its own settings); presets compile later
         mdOsd.querySelector(".msg")?.remove();
         md.presets = lib.presets.getPresets();
         md.names = Object.keys(md.presets).sort((a, b) => a.localeCompare(b));
         const i = md.names.indexOf(md.cfg.preset);
         mdGo(i >= 0 ? i : mdPick(), 0, false);
+        mdShow();
       } catch (e) {
-        md.failed = String(e?.message || e);
-        md.viz = null;
-        mdOsd.replaceChildren();
-        if (st.vzMode === "milkdrop") setVzMode(md.prevMode || "bars"); // tells why and goes back
+        if (md.lost) md.viz = null; // the context went away while loading: tried again once it is back
+        else mdGiveUp(String(e?.message || e));
       } finally {
         md.loading = null;
       }
@@ -2110,11 +2125,13 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   function mdGo(i, blend, remember = true) {
     const name = md.names[i];
     if (!name) return;
+    md.shaderFail = false;
     try {
       md.viz.loadPreset(md.presets[name], blend);
     } catch {
       return mdBad(i);
     }
+    if (md.shaderFail && !md.lost) return mdBad(i); // a shader that didn't compile draws black
     if (remember && md.idx >= 0) md.back = [...md.back.slice(-49), md.idx];
     md.idx = i;
     md.cfg.preset = name;
@@ -2124,13 +2141,19 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (md.cfg.showName) mdFlash(name);
   }
   // a preset that doesn't compile or draw is skipped; after five in a row MILKDROP gives up
+  // butterchurn doesn't check whether its shaders compiled; this notes any program that fails to link
+  function mdWatchShaders() {
+    const gl = mdCanvas.getContext("webgl2");
+    if (!gl || gl.__saWatched) return;
+    gl.__saWatched = true;
+    const link = gl.linkProgram.bind(gl);
+    gl.linkProgram = (prog) => {
+      link(prog);
+      if (!gl.isContextLost() && !gl.getProgramParameter(prog, gl.LINK_STATUS)) md.shaderFail = true;
+    };
+  }
   function mdBad(i) {
-    if (++md.errors >= 5) {
-      md.failed = "MILKDROP stopped: presets failed to draw on this computer.";
-      md.viz = null;
-      mdOsd.replaceChildren();
-      return setVzMode(md.prevMode || "bars");
-    }
+    if (++md.errors >= 5) return mdGiveUp("MILKDROP stopped: presets failed to draw on this computer.");
     toast("Skipped a preset that failed: " + md.names[i]);
     const n = md.names.length;
     let j = (i + 1) % n;
@@ -2202,9 +2225,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (vzFoot.textContent !== lbl) vzFoot.textContent = lbl;
     const now = performance.now();
     // frames slower than ~40 fps for two seconds: draw at a lower resolution (down to half)
+    // a gap over a second is a pause (hidden, shaded, another mode), not a slow frame
     const dt = now - (md.lastT || now);
     md.lastT = now;
-    md.slow = dt > 25 && dt < 250 ? md.slow + dt : Math.max(0, md.slow - dt);
+    if (dt <= 1000) md.slow = dt > 25 ? md.slow + dt : Math.max(0, md.slow - dt);
     if (md.slow > 2000 && md.scale > 0.5) { md.scale = Math.max(0.5, md.scale - 0.25); md.slow = 0; }
     const pr = (devicePixelRatio || 1) * md.scale;
     const size = W2 + "x" + H2 + "@" + pr;
@@ -2270,9 +2294,14 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   mdCanvas.title = "Click for MILKDROP's keys (F1), double-click for full screen";
   // the graphics driver reset (sleep, GPU switch): start over next time MILKDROP is drawn
   mdCanvas.addEventListener("webglcontextlost", (e) => {
-    e.preventDefault();
+    e.preventDefault(); // allows the context to be restored
+    md.lost = true;
     md.viz = null;
     md.size = "";
+    mdShow(); // the previous mode draws meanwhile
+  });
+  mdCanvas.addEventListener("webglcontextrestored", () => {
+    md.lost = false;
     if (st.vzMode === "milkdrop") mdLoad();
   });
   // MilkDrop's keys work after a click in the Visualizer (or in full screen), so Space, R and L keep their
@@ -2307,7 +2336,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   let vzBars = new Float32Array(64), vzPeaks = new Float32Array(64), vzFire = null;
   function drawVz() {
     if (!st.shown.vz || st.shade.vz) return;
-    if (st.vzMode === "milkdrop") {
+    if (st.vzMode === "milkdrop" && md.viz) {
       const r0 = vzCanvas.getBoundingClientRect();
       return drawMilkdrop(Math.max(10, Math.round(r0.width)), Math.max(10, Math.round(r0.height)));
     }
@@ -2324,7 +2353,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       vzBars[i] = v[i] > vzBars[i] ? v[i] : Math.max(0, vzBars[i] - 0.035);
       vzPeaks[i] = vzBars[i] >= vzPeaks[i] ? vzBars[i] : Math.max(0, vzPeaks[i] - 0.006);
     }
-    const m = st.vzMode;
+    const m = st.vzMode === "milkdrop" ? md.prevMode : st.vzMode; // MILKDROP still loading: the previous mode
     if (m === "fire") {
       vzc.fillStyle = "rgba(0,0,0,0.18)";
       vzc.fillRect(0, 0, W2, H2);
