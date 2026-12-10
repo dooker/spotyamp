@@ -124,15 +124,15 @@ layout** won't fix that yet; drag the windows instead). Issues with what you fin
 3. Copy the extension into Spicetify's Extensions folder:
    - macOS / Linux:
      ```bash
-     cp extension/spotyamp.js "$(spicetify path userdata)/Extensions/"
+     cp extension/spotyamp.js extension/spotyamp-milkdrop.js "$(spicetify path userdata)/Extensions/"
      ```
    - Windows (PowerShell):
      ```powershell
-     Copy-Item extension\spotyamp.js "$(spicetify path userdata)\Extensions\"
+     Copy-Item extension\spotyamp.js, extension\spotyamp-milkdrop.js "$(spicetify path userdata)\Extensions\"
      ```
 4. Turn it on and apply. SpotyAmp draws its own windows, so the theme's CSS and colours are switched off:
    ```bash
-   spicetify config extensions spotyamp.js inject_css 0 replace_colors 0
+   spicetify config extensions spotyamp.js extensions spotyamp-milkdrop.js inject_css 0 replace_colors 0
    spicetify backup apply
    ```
    If Spicetify says a backup already exists, run `spicetify apply` instead.
@@ -231,8 +231,9 @@ The Visualizer's **MILKDROP** button runs MilkDrop presets (98 of them, through
 
 - **Sound:** with [SpotyAmp Audio](#real-spectrum-analyser-optional-macos-144) it reacts to the real sound
   (both channels). Without it, or while music plays on another device, it uses Spotify's audio analysis.
-  If you installed SpotyAmp Audio before MILKDROP existed, run `spotyamp audio-on` again for stereo sound.
-- **Full screen:** double-click it. Esc goes back.
+  If you installed SpotyAmp Audio before MILKDROP existed, run `spotyamp audio-on` again for stereo sound
+  (older SpotyAmp versions keep working with the new helper).
+- **Full screen:** double-click it, or Alt+Enter. Esc goes back.
 - **Keys:** click into the Visualizer first. Then Space, R and L belong to MILKDROP until you click
   elsewhere.
 
@@ -267,7 +268,8 @@ Your preset, lock, order and display choices are remembered.
 cd ~/spotyamp && git pull && bin/spotyamp install
 ```
 
-By hand: copy the new `extension/spotyamp.js` into Spicetify's Extensions folder again and run
+By hand: copy the new `extension/spotyamp.js` and `extension/spotyamp-milkdrop.js` into Spicetify's Extensions
+folder again (register `spotyamp-milkdrop.js` once, as in [Install](#install) step 4) and run
 `spicetify apply`.
 
 ## After Spotify updates itself
@@ -286,7 +288,7 @@ If Spicetify reports that the backup is outdated or the Spotify version changed,
 
 - **Turn SpotyAmp off but keep Spicetify:**
   ```bash
-  spicetify config extensions spotyamp.js-
+  spicetify config extensions spotyamp.js- extensions spotyamp-milkdrop.js-
   spicetify apply
   ```
 - **Back to completely stock Spotify** (removes all Spicetify changes):

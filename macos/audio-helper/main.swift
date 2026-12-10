@@ -6,11 +6,11 @@
 // 127.0.0.1:47823. Only Spotify's page (origin https://xpui.app.spotify.com) may connect. Nothing is
 // recorded or stored: the tap only exists while SpotyAmp is connected, and only the spectrum leaves it.
 //
-// Frame (binary, little-endian Float32): [version=2, status, sampleRate, bandCount, waveCount, level,
+// Frame (binary, little-endian Float32): [version=1, status, sampleRate, bandCount, waveCount, level,
 //   bands × bandCount (0…1), wave × waveCount (-1…1), stereoCount, left × stereoCount, right × stereoCount (-1…1)].
 //   status: 1 audio, 0 Spotify not found, 2 tap failed, 3 starting (macOS may be showing its permission dialog).
-//   Version 2 only appends the stereo part (the last 1024 samples of each channel, for MilkDrop), so a reader
-//   of version 1 frames keeps working.
+//   The stereo part (the last 1024 samples of each channel, for MILKDROP) is appended after what older
+//   SpotyAmp versions read, and the version stays 1, so they keep working with this helper.
 //
 // MIT License · Copyright (c) 2026 Ingmar Ross · https://github.com/dooker/spotyamp
 
@@ -412,7 +412,7 @@ timer.setEventHandler {
     }
     let live = status == 1
     let f = analyzer.frame(sampleRate: sampleRate)
-    var out: [Float] = [2, status, Float(sampleRate), Float(BANDS), Float(WAVE), live ? f.level : 0]
+    var out: [Float] = [1, status, Float(sampleRate), Float(BANDS), Float(WAVE), live ? f.level : 0]
     out += live ? f.bands : [Float](repeating: 0, count: BANDS)
     out += live ? f.wave : [Float](repeating: 0, count: WAVE)
     out.append(Float(STEREO))

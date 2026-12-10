@@ -1005,14 +1005,14 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       // the next frame drawn reconnects
       if (performance.now() - live.tickAt > 1000) return closeLive();
       const f = new Float32Array(e.data);
-      if (f[0] !== 1 && f[0] !== 2) return;
+      if (f[0] !== 1) return;
       const nb = f[3] | 0, nw = f[4] | 0;
       live.status = f[1];
       live.level = f[5];
       live.bands = f.subarray(6, 6 + nb);
       live.wave = f.subarray(6 + nb, 6 + nb + nw);
-      // version 2: the last samples of each channel (MilkDrop); a version 1 helper has none
-      const o = 6 + nb + nw, ns = f[0] === 2 ? f[o] | 0 : 0;
+      // newer helpers append the last samples of each channel (MILKDROP); older ones end here
+      const o = 6 + nb + nw, ns = f.length > o + 1 ? f[o] | 0 : 0;
       live.left = ns ? f.subarray(o + 1, o + 1 + ns) : null;
       live.right = ns ? f.subarray(o + 1 + ns, o + 1 + 2 * ns) : null;
       live.at = performance.now();
@@ -2033,7 +2033,14 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   }
 
   // ------------------------------------------------------------------ visualizer window
+  const hasWebGL2 = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
   function setVzMode(m) {
+    if (m === "milkdrop" && (!hasWebGL2 || md.failed)) {
+      toast(!hasWebGL2 ? "MILKDROP needs WebGL 2, which this computer's graphics don't offer" : md.failed);
+      if (st.vzMode !== "milkdrop") return;
+      m = "bars";
+    }
+    if (m !== "milkdrop") md.prevMode = m;
     st.vzMode = m;
     store.set("vzMode", m);
     vzBtns.forEach((b) => b.querySelector(".sa-led").classList.toggle("on", b.dataset.mode === m));
@@ -2042,6 +2049,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (on) mdLoad();
     else mdOverlay(null);
   }
+  queueMicrotask(() => {
+    const b = vzBtns.find((x) => x.dataset.mode === "milkdrop");
+    if (!hasWebGL2) { b.classList.add("off"); b.dataset.tip = "Needs WebGL 2"; }
+  });
 
   // ------------------------------------------------------------------ MilkDrop
   // butterchurn (a WebGL MilkDrop) and its presets live in spotyamp-milkdrop.js, run only once MILKDROP is
@@ -2049,16 +2060,17 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   // waveform made up from Spotify's audio analysis, so it still moves for songs playing on another device.
   const md = {
     viz: null, presets: null, names: [], idx: -1, back: [], failed: null, loading: null, errors: 0,
-    nextAt: 0, changedAt: 0, bassAvg: 0, focus: false, osdT: 0, size: "",
+    nextAt: 0, changedAt: 0, energyAvg: 0, focus: false, size: "", scale: 1, slow: 0, prevMode: "bars",
     cfg: Object.assign({ locked: false, random: true, showName: true, showTitle: false, showTime: false, preset: null }, store.get("milkdrop", {})),
   };
   const mdSave = () => store.set("milkdrop", md.cfg);
   const BLEND = 2.7; // seconds, a soft change
   function mdLoad() {
     if (md.viz || md.failed || md.loading) return md.loading;
+    mdOsd.replaceChildren(h("div", { class: "msg" }, "LOADING MILKDROP\u2026"));
     md.loading = (async () => {
       try {
-        if (!document.createElement("canvas").getContext("webgl2")) throw new Error("This computer's graphics can't run MILKDROP (no WebGL 2).");
+        await new Promise((res) => setTimeout(res, 50)); // let the click and the message draw before the heavy part
         if (!window.SpotyAmpMilkdrop)
           await new Promise((res, rej) => {
             const sc = h("script", { src: "extensions/spotyamp-milkdrop.js" });
@@ -2067,15 +2079,21 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
             document.head.append(sc);
           });
         const lib = window.SpotyAmpMilkdrop();
-        // butterchurn wants an AudioContext; nothing is connected to it (the sound comes in render())
-        md.viz = lib.butterchurn.createVisualizer(new AudioContext(), mdCanvas, { width: 320, height: 240, pixelRatio: devicePixelRatio || 1, textureRatio: 1 });
+        // butterchurn wants an AudioContext; nothing is connected to it (the sound comes in render()), so
+        // it is suspended at once. Sizes are given in device pixels, hence pixelRatio 1.
+        const ac = new AudioContext();
+        ac.suspend().catch(() => {});
+        md.viz = lib.butterchurn.createVisualizer(ac, mdCanvas, { width: 320, height: 240, pixelRatio: 1, textureRatio: 1 });
+        mdOsd.querySelector(".msg")?.remove();
         md.presets = lib.presets.getPresets();
         md.names = Object.keys(md.presets).sort((a, b) => a.localeCompare(b));
         const i = md.names.indexOf(md.cfg.preset);
         mdGo(i >= 0 ? i : mdPick(), 0, false);
       } catch (e) {
         md.failed = String(e?.message || e);
-        mdOsd.replaceChildren(h("div", { class: "msg" }, md.failed));
+        md.viz = null;
+        mdOsd.replaceChildren();
+        if (st.vzMode === "milkdrop") setVzMode(md.prevMode || "bars"); // tells why and goes back
       } finally {
         md.loading = null;
       }
@@ -2095,7 +2113,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     try {
       md.viz.loadPreset(md.presets[name], blend);
     } catch {
-      return mdBad(name);
+      return mdBad(i);
     }
     if (remember && md.idx >= 0) md.back = [...md.back.slice(-49), md.idx];
     md.idx = i;
@@ -2106,14 +2124,18 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (md.cfg.showName) mdFlash(name);
   }
   // a preset that doesn't compile or draw is skipped; after five in a row MILKDROP gives up
-  function mdBad(name) {
+  function mdBad(i) {
     if (++md.errors >= 5) {
       md.failed = "MILKDROP stopped: presets failed to draw on this computer.";
-      mdOsd.replaceChildren(h("div", { class: "msg" }, md.failed));
-      return;
+      md.viz = null;
+      mdOsd.replaceChildren();
+      return setVzMode(md.prevMode || "bars");
     }
-    toast("Skipped a preset that failed: " + name);
-    mdGo(mdPick(), 0);
+    toast("Skipped a preset that failed: " + md.names[i]);
+    const n = md.names.length;
+    let j = (i + 1) % n;
+    if (md.cfg.random) do j = Math.floor(Math.random() * n); while (n > 1 && j === i);
+    mdGo(j, 0);
   }
   function mdFlash(text, cls = "name") {
     let el = mdOsd.querySelector("." + cls);
@@ -2143,7 +2165,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         mdR[i] = toByte(R[k]);
         mdM[i] = toByte(0.5 * (L[k] + R[k]));
       }
-      return live.bands ? (live.bands[1] + live.bands[2] + live.bands[3]) / 3 : 0;
+      return mdEnergy();
     }
     if (!S.Player.isPlaying()) {
       mdL.fill(128); mdR.fill(128); mdM.fill(128);
@@ -2166,33 +2188,46 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       mdR[i] = toByte(r * g);
       mdM[i] = toByte(0.5 * (l + r) * g);
     }
-    return (b[0] + b[1]) / 2;
+    return mdEnergy();
+  }
+  // loudness of this frame's sound (RMS, 0…1): a beat is a jump well above the recent average
+  function mdEnergy() {
+    let e = 0;
+    for (let i = 0; i < 1024; i++) { const x = (mdM[i] - 128) / 128; e += x * x; }
+    return Math.sqrt(e / 1024);
   }
   function drawMilkdrop(W2, H2) {
     if (!md.viz || md.failed) return;
-    const lbl = "MILKDROP  \u2014  " + (liveOK() ? "LIVE AUDIO" : "SPOTIFY AUDIO ANALYSIS") + (md.focus ? "  \u2014  F1: KEYS" : "  \u2014  CLICK FOR KEYS, DOUBLE-CLICK: FULL SCREEN");
+    const lbl = "MILKDROP" + (md.focus ? " (F1: KEYS)" : "") + "  \u2014  " + liveLabel();
     if (vzFoot.textContent !== lbl) vzFoot.textContent = lbl;
-    const pr = devicePixelRatio || 1;
+    const now = performance.now();
+    // frames slower than ~40 fps for two seconds: draw at a lower resolution (down to half)
+    const dt = now - (md.lastT || now);
+    md.lastT = now;
+    md.slow = dt > 25 && dt < 250 ? md.slow + dt : Math.max(0, md.slow - dt);
+    if (md.slow > 2000 && md.scale > 0.5) { md.scale = Math.max(0.5, md.scale - 0.25); md.slow = 0; }
+    const pr = (devicePixelRatio || 1) * md.scale;
     const size = W2 + "x" + H2 + "@" + pr;
     if (md.size !== size) {
       md.size = size;
       mdCanvas.width = Math.round(W2 * pr);
       mdCanvas.height = Math.round(H2 * pr);
-      md.viz.setRendererSize(Math.round(W2 * pr), Math.round(H2 * pr));
+      md.viz.setRendererSize(mdCanvas.width, mdCanvas.height);
     }
-    const now = performance.now();
-    const bass = mdAudio(S.Player.getProgress() / 1000);
-    md.bassAvg = md.bassAvg * 0.97 + bass * 0.03;
+    const energy = mdAudio(S.Player.getProgress() / 1000);
+    const avg = md.energyAvg;
+    md.energyAvg = avg * 0.98 + energy * 0.02;
     if (!md.cfg.locked && S.Player.isPlaying()) {
-      // a loud beat well above the recent average is a hard cut; otherwise a blended change every 15-20 s
-      if (now - md.changedAt > 10000 && bass > 0.55 && bass > md.bassAvg * 1.7) mdGo(mdPick(), 0);
+      // a beat well above the recent loudness is a hard cut (at most every 10 s); otherwise a blended
+      // change every 15-20 s
+      if (now - md.changedAt > 10000 && energy > 0.04 && energy > avg * 1.5) mdGo(mdPick(), 0);
       else if (now > md.nextAt) mdGo(mdPick(), BLEND);
     }
     try {
       md.viz.render({ audioLevels: { timeByteArray: mdM, timeByteArrayL: mdL, timeByteArrayR: mdR } });
       md.errors = 0;
     } catch {
-      mdBad(md.names[md.idx]);
+      mdBad(md.idx);
     }
     if (md.cfg.showTime || md.cfg.showTitle) {
       const it = S.Player.data?.item;
@@ -2232,6 +2267,14 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     else W.vz.classList.add("sa-md-full");
   }
   mdCanvas.addEventListener("dblclick", mdToggleFull);
+  mdCanvas.title = "Click for MILKDROP's keys (F1), double-click for full screen";
+  // the graphics driver reset (sleep, GPU switch): start over next time MILKDROP is drawn
+  mdCanvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    md.viz = null;
+    md.size = "";
+    if (st.vzMode === "milkdrop") mdLoad();
+  });
   // MilkDrop's keys work after a click in the Visualizer (or in full screen), so Space, R and L keep their
   // player meanings everywhere else
   addEventListener("mousedown", (e) => (md.focus = st.vzMode === "milkdrop" && !!e.target.closest?.('[data-win="vz"] .sa-body')), true);
@@ -2251,8 +2294,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       f2: () => toggle("showTitle", "SONG TITLE"),
       f3: () => toggle("showTime", "SONG TIME"),
       f4: () => toggle("showName", "PRESET NAME"),
-      escape: () => (md.overlay ? mdOverlay(null) : mdFull() ? mdToggleFull() : (md.focus = false)),
+      escape: () => (md.overlay ? mdOverlay(null) : mdToggleFull()),
     };
+    if (k === "escape" && !md.overlay && !mdFull()) return false; // nothing of MILKDROP's open: Esc as usual
     if (!map[k]) return false;
     e.preventDefault();
     e.stopPropagation();
@@ -2263,6 +2307,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   let vzBars = new Float32Array(64), vzPeaks = new Float32Array(64), vzFire = null;
   function drawVz() {
     if (!st.shown.vz || st.shade.vz) return;
+    if (st.vzMode === "milkdrop") {
+      const r0 = vzCanvas.getBoundingClientRect();
+      return drawMilkdrop(Math.max(10, Math.round(r0.width)), Math.max(10, Math.round(r0.height)));
+    }
     const lbl = liveLabel();
     if (vzFoot.textContent !== lbl) vzFoot.textContent = lbl;
     const r = vzCanvas.getBoundingClientRect();
@@ -2277,7 +2325,6 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       vzPeaks[i] = vzBars[i] >= vzPeaks[i] ? vzBars[i] : Math.max(0, vzPeaks[i] - 0.006);
     }
     const m = st.vzMode;
-    if (m === "milkdrop") return drawMilkdrop(W2, H2);
     if (m === "fire") {
       vzc.fillStyle = "rgba(0,0,0,0.18)";
       vzc.fillRect(0, 0, W2, H2);
@@ -2334,6 +2381,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   addEventListener(
     "keydown",
     (e) => {
+      if (st.mode === "classic" && e.altKey && e.key === "Enter" && st.vzMode === "milkdrop" && md.viz) {
+        e.preventDefault();
+        return mdToggleFull();
+      }
       if (st.mode !== "classic" || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target.closest?.("input, textarea, [contenteditable]")) return;
       const k = e.key.toLowerCase();
