@@ -1,4 +1,4 @@
-// SpotyAmp 0.1.0: a classic desktop-media-player interface for the Spotify desktop app (Spicetify extension).
+// SpotyAmp: a classic desktop-media-player interface for the Spotify desktop app (Spicetify extension).
 // https://github.com/dooker/spotyamp  ·  MIT License  ·  Copyright (c) 2026 Ingmar Ross
 //
 // Six windows drawn from scratch in CSS/canvas: main player, equalizer, playlist editor, media library,
@@ -12,6 +12,11 @@
     return;
   }
   const P = S.Platform;
+  // The build: { date, commit, changelog }, written into the installed copy by "spotyamp install" / "spotyamp
+  // reload" (date-based: the date of the commit it was built from). null in a copy installed by hand.
+  const BUILD = null;
+  const buildLabel = () => (BUILD ? BUILD.date + (BUILD.commit ? " (" + BUILD.commit + ")" : "") : "not stamped (installed by hand)");
+  const REPO = "https://github.com/dooker/spotyamp", AUTHOR = "dooker";
   const LS = "spotyamp:";
   const store = {
     get: (k, d) => {
@@ -60,10 +65,10 @@
     vis: store.get("vis", "spectrum"),
     remaining: store.get("remaining", false),
     lyricTicker: store.get("lyricTicker", false),
-    shown: { eq: true, pl: true, ml: true, np: true, vz: true, ...store.get("shown", {}), cn: false },
+    shown: { eq: true, pl: true, ml: true, np: true, vz: true, ...store.get("shown", {}), cn: false, ab: false },
     shade: store.get("shade", {}),
     layout: store.get("layout3", null),
-    vzMode: store.get("vzMode", "bars"),
+    vzMode: store.get("vzMode", "bars") === "video" ? "bars" : store.get("vzMode", "bars"),
     npTab: store.get("npTab", "cover"),
     audio: null,
     audioUri: null,
@@ -209,11 +214,40 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #3c3c48,0 0 0 1px #000}
 .sa-eqsl .knob::after{content:"";position:absolute;left:3px;right:3px;top:5px;height:1px;background:#555}
 .sa-np-body{position:absolute;inset:0;background:#000;box-shadow:inset 1px 1px 0 var(--bd),inset -1px -1px 0 #3a3a52;overflow:hidden;display:flex;flex-direction:column}
-.sa-np-cover{flex:1;min-height:0;background:#000 center/contain no-repeat}
+.sa-np-cover{flex:1;min-height:0;background:#000 center/contain no-repeat;position:relative}
+.sa-np-cover.hero{background-size:cover}
+.sa-fbtn.off{color:#7a7a86;cursor:default}
+.sa-fbtn.off .sa-led{opacity:.3}
+.sa-np-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
+.sa-vz-video{position:absolute;inset:0;background:#000;display:none;overflow:hidden}
+.sa-vz-video .VideoPlayer__container{width:100%!important;height:100%!important;display:grid!important;place-items:center}
+#sa-root .sa-vz-video video{width:100%!important;height:100%!important;max-height:100%!important;min-height:0!important;aspect-ratio:auto!important;object-fit:contain!important;position:static!important;transform:none!important}
 .sa-np-meta{padding:6px 10px 8px;font:bold 15px/19px Arial;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sa-np-meta div+div{font:13px/17px Arial;color:var(--g)}
 .sa-np-lyr{flex:1;overflow:auto;padding:30% 14px;font:bold 15px/24px Arial;color:#2a7a2a;text-align:center;scroll-behavior:smooth}
 .sa-np-lyr div{cursor:pointer;padding:1px 0}
+.sa-np-desc{flex:1;overflow:auto;padding:10px 14px;font:12px/17px Arial;color:#3fbf3f;user-select:text}
+.sa-np-desc .h{font:bold 15px/19px Arial;color:#fff}
+.sa-np-desc .s{color:var(--gold);margin:2px 0 8px;font-size:11px}
+.sa-np-desc p{margin:0 0 8px}
+.sa-np-desc .m{color:#2a7a2a;text-align:center;margin-top:30%}
+.sa-fbtn.off{color:#7a7a86;cursor:default}
+.sa-fbtn.off .sa-led{opacity:.3}
+.sa-link{color:var(--gold);text-decoration:underline;cursor:pointer}
+.sa-link:focus-visible{outline:1px dotted var(--gold);outline-offset:2px}
+.sa-show{display:flex;gap:10px;padding:8px 6px;border-bottom:1px solid #222}
+.sa-show img{width:84px;height:84px;object-fit:cover;flex:none}
+.sa-show .i{min-width:0;flex:1}
+.sa-show .n{color:#fff;font:bold 14px/18px Arial}
+.sa-show .p{color:var(--gold);font-size:11px;margin:2px 0 4px}
+.sa-show .d{color:#3fbf3f;font-size:11px;line-height:14px;max-height:42px;overflow:hidden;white-space:normal}
+.sa-row > .c4,.sa-cols > .c4{width:12%;overflow:hidden;text-overflow:ellipsis;flex:none;text-align:right;color:#3f9f3f}
+.sa-cols > .c4{color:var(--ink)}
+.ep .sa-row > .c2,.ep .sa-cols > .c2{width:13%}
+.ep .sa-row > .c3,.ep .sa-cols > .c3{width:9%;text-align:right}
+.sa-row.played > .t{color:#3f9f3f}
+.sa-row.na{color:#2a5a2a}
+.sa-tag{margin-left:6px;padding:0 3px;font-size:9px;border:1px solid var(--gold);color:var(--gold);vertical-align:1px}
 .sa-np-lyr div.now{color:#fff;font-size:18px;text-shadow:0 0 6px rgba(0,255,0,.5)}
 .sa-np-lyr::-webkit-scrollbar{width:0}
 .sa-tabs{position:absolute;left:calc(6px*var(--z));right:calc(6px*var(--z));top:calc(16px*var(--z));height:calc(11px*var(--z));display:flex;gap:calc(3px*var(--z));align-items:center}
@@ -254,6 +288,31 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-cast.remote .dot{background:var(--g);box-shadow:0 0 2px var(--g);animation:sa-pulse 1.2s steps(2) infinite}
 @keyframes sa-pulse{50%{opacity:.25}}
 /* devices (Spotify Connect) window */
+.sa-win[data-win=ab] .sa-body{top:calc(29px*var(--z))}
+.sa-win[data-win=ab] .sa-foot .sa-flcd{flex:1}
+.sa-ab{position:absolute;inset:0;background:#000;overflow:hidden;box-shadow:inset 1px 1px 0 var(--bd),inset -1px -1px 0 #3a3a52;display:flex;flex-direction:column}
+.sa-ab-logo{display:flex;align-items:flex-end;justify-content:center;gap:10px;padding:14px 0 8px;background:linear-gradient(#0b0b16,#000)}
+.sa-ab-logo .bars{display:flex;align-items:flex-end;gap:3px;height:34px}
+.sa-ab-logo .bars i{width:6px;height:100%;background:linear-gradient(#f02818,#d0d818 45%,#10a010);transform-origin:bottom;animation:sa-ab-bar 1.6s ease-in-out infinite}
+@keyframes sa-ab-bar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+.sa-ab-logo .word{font:bold 30px/30px Arial Black,Arial;letter-spacing:2px;background:linear-gradient(#fff6c0,#e8b830 55%,#8a5a10);-webkit-background-clip:text;color:transparent;filter:drop-shadow(2px 2px 0 #000) drop-shadow(0 0 6px rgba(232,184,48,.35))}
+.sa-ab-roll{flex:1;position:relative;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
+.sa-ab-roll .in{position:absolute;left:0;right:0;top:0;text-align:center;font:12px/17px Arial;color:var(--g);animation:sa-ab-roll 26s linear infinite}
+.sa-ab-roll:hover .in{animation-play-state:paused}
+.sa-ab-roll .big{font:bold 16px/22px Arial;color:#fff}
+.sa-ab-roll .hd{font-weight:bold;color:var(--gold)}
+@keyframes sa-ab-roll{from{transform:translateY(190px)}to{transform:translateY(-100%)}}
+.sa-win[data-win=ab] .sa-fbtn:focus-visible{outline:1px dotted var(--gold);outline-offset:1px}
+.sa-ab a{color:var(--gold);text-decoration:underline;cursor:pointer}
+.sa-ab a:focus-visible{outline:1px dotted var(--gold);outline-offset:2px}
+.sa-ab-text{flex:1;min-height:0;overflow:auto;padding:10px 14px;font:12px/17px Arial;color:var(--g)}
+.sa-ab-text .key b{display:inline-block;width:130px;color:#fff}
+.sa-ab-text .hd{color:var(--gold);font-weight:bold;margin:8px 0 2px}
+.sa-ab-text .li{padding-left:12px;text-indent:-12px}
+.sa-ab-text .li2{margin-left:14px}
+.sa-ab-text .sub{color:#fff;font-weight:bold;margin:6px 0 1px}
+.sa-ab-text .p{margin:2px 0 4px;color:#9ad89a}
+.sa-ab-text .li::before{content:"\u2022  "}
 .sa-cn{position:absolute;inset:0;background:#000;overflow:auto;box-shadow:inset 1px 1px 0 var(--bd),inset -1px -1px 0 #3a3a52;font:12px/16px Arial;color:var(--g)}
 .sa-cn::-webkit-scrollbar{width:calc(8px*var(--z));background:#16162a}
 .sa-cn::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--btn1),var(--btn2));box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #3c3c48}
@@ -288,6 +347,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-list.th .sa-row{height:34px;align-items:center}
 .sa-row img.th{width:28px;height:28px;flex:none;object-fit:cover;background:#111;box-shadow:0 0 0 1px #222}
 .sa-row img.th.round{border-radius:50%}
+.sa-link{color:var(--gold);text-decoration:underline;cursor:pointer}
+.sa-link:focus-visible{outline:1px dotted var(--gold);outline-offset:2px}
+.sa-row .pth{width:14px;height:14px;flex:none;align-self:center;object-fit:cover;background:#0c160c;margin-right:-3px}
+.sa-row .pth.sp{background:none}
 .sa-row .th-ph{width:28px;height:28px;flex:none;background:#0c160c;box-shadow:0 0 0 1px #222}
 .sa-row.hdr.home{height:26px;align-items:flex-end;padding-bottom:3px;font-size:11px;border-top:none}
 .sa-ml-bar .sa-fbtn.on{background:linear-gradient(var(--btn2),var(--btn1));box-shadow:inset 1px 1px 0 #3c3c48,inset -1px -1px 0 #fff,0 0 0 1px #000}
@@ -340,7 +403,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   function titleBar(name, id, { close = true, shade = true, min = false } = {}) {
     return h(
       "div",
-      { class: "sa-title", "data-drag": id, ondblclick: () => toggleShade(id) },
+      { class: "sa-title", "data-drag": id, ondblclick: shade ? () => toggleShade(id) : null },
       h("div", { class: "sa-logo" }),
       h("div", { class: "sa-stripes" }),
       h("div", { class: "sa-name" }, name),
@@ -420,7 +483,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   );
   const shufBtn = box(162, 90, 45, 15, "sa-btn", { "data-tip": "Shuffle (S)", onclick: () => S.Player.toggleShuffle() }, h("span", {}, h("span", { class: "sa-led" }), "SHUFFLE"));
   const repBtn = box(209, 90, 30, 15, "sa-btn", { "data-tip": "Repeat (R): off / all / one", onclick: () => S.Player.toggleRepeat() }, h("span", {}, h("span", { class: "sa-led" }), h("span", { class: "rep" }, "REP")));
-  const emblem = box(248, 90, 17, 15, "sa-btn", { "data-tip": "About SpotyAmp", onclick: (e) => mainMenu(e) }, h("div", { class: "sa-logo", style: { filter: "brightness(.5)" } }));
+  const emblem = box(248, 90, 17, 15, "sa-btn", { "data-tip": "Menu: windows, options and About SpotyAmp", onclick: (e) => mainMenu(e) }, h("div", { class: "sa-logo", style: { filter: "brightness(.5)" } }));
   mskin.append(shufBtn, repBtn, emblem);
 
   // ---------- equalizer window ----------
@@ -474,7 +537,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   W.ml = h("div", { class: "sa-win sa-pwin", "data-win": "ml" });
   W.ml.append(titleBar("MEDIA LIBRARY", "ml"));
   const mlTree = h("div", { class: "sa-ml-tree" });
-  const mlArt = h("div", { class: "sa-ml-art", "data-tip": "Now playing: click for track info", onclick: () => (mlArt.dataset.preview ? updateArt() : openML("nowplaying")) });
+  const mlArt = h("div", { class: "sa-ml-art", "data-tip": "Now playing: click for track info", onclick: () => openML("nowplaying") });
   const mlSearch = h("input", { type: "text", placeholder: "Search Spotify…", spellcheck: "false" });
   const mlCrumb = h("div", { class: "crumb" }, "");
   const mlBack = h("div", { class: "sa-fbtn", "data-tip": "Back", onclick: () => mlGoBack() }, "◀ BACK");
@@ -501,25 +564,32 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   W.np.append(titleBar("NOW PLAYING", "np"));
   const npCoverTab = h("div", { class: "sa-fbtn", onclick: () => setNpTab("cover") }, h("span", {}, h("span", { class: "sa-led" }), "COVER ART"));
   const npLyrTab = h("div", { class: "sa-fbtn", onclick: () => setNpTab("lyrics") }, h("span", {}, h("span", { class: "sa-led" }), "LYRICS"));
+  const npDescTab = h("div", { class: "sa-fbtn", "data-tip": "The playing episode's description", onclick: () => npDescTab.classList.contains("off") || setNpTab("desc") }, h("span", {}, h("span", { class: "sa-led" }), "DESCRIPTION"));
   const npSynced = h("div", { class: "sa-synced", "data-tip": "Lyrics follow the song (line-synced)" }, "SYNCED");
-  W.np.append(h("div", { class: "sa-tabs" }, npCoverTab, npLyrTab, h("div", { class: "sp" }), npSynced));
-  const npCover = h("div", { class: "sa-np-cover" });
+  W.np.append(h("div", { class: "sa-tabs" }, npCoverTab, npLyrTab, npDescTab, h("div", { class: "sp" }), npSynced));
+  const npCanvas = h("video", { class: "sa-np-canvas", loop: "", playsinline: "", preload: "auto" });
+  npCanvas.muted = true;
+  npCanvas.addEventListener("error", () => npCanvas.dataset.ready && canvasFailed());
+  document.addEventListener("visibilitychange", () => syncCanvas()); // no animation frames while hidden
+  const npCover = h("div", { class: "sa-np-cover" }, npCanvas);
   const npMeta = h("div", { class: "sa-np-meta" });
   const npLyr = h("div", { class: "sa-np-lyr" });
-  const npBody = h("div", { class: "sa-np-body" }, npCover, npMeta, npLyr);
+  const npDesc = h("div", { class: "sa-np-desc" });
+  const npBody = h("div", { class: "sa-np-body" }, npCover, npMeta, npLyr, npDesc);
   W.np.append(h("div", { class: "sa-body" }, npBody), h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd", style: { justifyContent: "flex-start" } }, "")), h("div", { class: "sa-grip", "data-resize": "np" }));
   const npFoot = W.np.querySelector(".sa-foot .sa-flcd");
 
   // ---------- visualizer ----------
   W.vz = h("div", { class: "sa-win sa-pwin", "data-win": "vz" });
   W.vz.append(titleBar("VISUALIZER", "vz"));
-  const vzModes = [["bars", "BARS"], ["mirror", "MIRROR"], ["scope", "SCOPE"], ["fire", "FIRE"], ["milkdrop", "MILKDROP"]];
+  const vzModes = [["bars", "BARS"], ["mirror", "MIRROR"], ["scope", "SCOPE"], ["fire", "FIRE"], ["milkdrop", "MILKDROP"], ["video", "VIDEO"]];
   const vzBtns = vzModes.map(([k, lab]) => h("div", { class: "sa-fbtn", "data-mode": k, onclick: () => setVzMode(k) }, h("span", {}, h("span", { class: "sa-led" }), lab)));
   W.vz.append(h("div", { class: "sa-tabs" }, ...vzBtns, h("div", { class: "sp" })));
   const vzCanvas = h("canvas", { width: 600, height: 300 });
   const mdCanvas = h("canvas", { class: "sa-md" });
   const mdOsd = h("div", { class: "sa-md-osd" });
-  W.vz.append(h("div", { class: "sa-body" }, vzCanvas, mdCanvas, mdOsd), h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd", style: { justifyContent: "flex-start" } }, "SPOTIFY AUDIO ANALYSIS")), h("div", { class: "sa-grip", "data-resize": "vz" }));
+  const vzVideo = h("div", { class: "sa-vz-video" });
+  W.vz.append(h("div", { class: "sa-body" }, vzCanvas, mdCanvas, mdOsd, vzVideo), h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd", style: { justifyContent: "flex-start" } }, "SPOTIFY AUDIO ANALYSIS")), h("div", { class: "sa-grip", "data-resize": "vz" }));
   const vzFoot = W.vz.querySelector(".sa-foot .sa-flcd");
 
   // ---------- devices (Spotify Connect) ----------
@@ -564,7 +634,88 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     h("div", { class: "sa-grip", "data-resize": "cn" })
   );
 
-  root.append(W.main, W.eq, W.pl, W.ml, W.np, W.vz, W.cn);
+  // ---------- About window: the build, who made it, keys and the version history ----------
+  const link = (href, text) => h("a", { class: "sa-link", href, onclick: (e) => { e.preventDefault(); window.open(href, "_blank"); } }, text);
+  W.ab = h("div", { class: "sa-win sa-pwin", "data-win": "ab" });
+  W.ab.append(titleBar("ABOUT SPOTYAMP", "ab", { shade: false }));
+  const abTabs = [["about", "SPOTYAMP"], ["keys", "KEYS"], ["history", "VERSION HISTORY"]];
+  // keyboard: Tab reaches the selected tab, ←/→ move between tabs, Enter or Space selects (not play/pause)
+  const abKey = (e, act) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); act(); }
+  };
+  const abBtns = abTabs.map(([k, lab], i) =>
+    h("div", {
+      class: "sa-fbtn", "data-tab": k, role: "tab", tabindex: "-1", onclick: () => abShow(k),
+      onkeydown: (e) => {
+        abKey(e, () => abShow(k));
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault(); e.stopPropagation(); // not seek
+          const n = abTabs[(i + (e.key === "ArrowRight" ? 1 : abTabs.length - 1)) % abTabs.length][0];
+          abShow(n);
+          abBtns.find((b) => b.dataset.tab === n).focus();
+        }
+      },
+    }, h("span", {}, h("span", { class: "sa-led" }), lab)));
+  const abPane = h("div", { class: "sa-ab" });
+  W.ab.append(
+    h("div", { class: "sa-tabs", role: "tablist", "aria-label": "About SpotyAmp" }, ...abBtns),
+    h("div", { class: "sa-body" }, abPane),
+    h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd" }, "BUILD " + buildLabel()), h("div", { class: "sa-fbtn", role: "button", tabindex: "0", onclick: () => showWin("ab", false), onkeydown: (e) => abKey(e, () => showWin("ab", false)) }, "OK"))
+  );
+  // the changelog as stamped at install, as headings and bullets (markdown links and marks dropped)
+  function abHistory() {
+    if (!BUILD?.changelog) return [h("div", {}, "The version history comes with SpotyAmp when it is installed with spotyamp install. It is also at ", link(REPO + "/blob/main/CHANGELOG.md", "CHANGELOG.md on GitHub"), ".")];
+    const out = [];
+    let cur = null; // the bullet or paragraph that wrapped lines continue
+    const plain = (t) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*|`/g, "").replace(/\*([^*\s][^*]*)\*/g, "$1");
+    for (const line of BUILD.changelog.split("\n")) {
+      let m;
+      if (!line.trim()) cur = null; // a blank line ends a bullet or paragraph
+      else if (/^# /.test(line)) cur = null;
+      else if ((m = line.match(/^(#{2,6}) +(.*)/))) { out.push(h("div", { class: m[1].length === 2 ? "hd" : "sub" }, plain(m[2]))); cur = null; }
+      else if ((m = line.match(/^( *)[-*] +(.*)/))) out.push((cur = h("div", { class: m[1].length >= 2 ? "li li2" : "li" }, plain(m[2]))));
+      else if (cur && /^\s/.test(line)) cur.append(" " + plain(line.trim()));
+      else if (cur && cur.classList.contains("p")) cur.append(" " + plain(line.trim()));
+      else out.push((cur = h("div", { class: "p" }, plain(line.trim()))));
+    }
+    return out;
+  }
+  function abShow(tab) {
+    abBtns.forEach((b) => {
+      const on = b.dataset.tab === tab;
+      b.querySelector(".sa-led").classList.toggle("on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+    });
+    if (tab === "about") {
+      const credits = [
+        ["SPOTYAMP", "big"], ["build " + buildLabel()], [""],
+        ["A classic desktop player interface"], ["for the Spotify desktop app"], [""],
+        ["MADE BY", "hd"], [link("https://github.com/" + AUTHOR, AUTHOR)], [link(REPO, REPO.replace("https://", ""))], [""],
+        ["RUNS ON", "hd"], ["the Spotify desktop app"], ["through Spicetify"], [""],
+        ["SOUND", "hd"], ["Spotify's audio analysis,"], ["or live from SpotyAmp Audio"], [""],
+        ["BUGS AND IDEAS", "hd"], [link(REPO + "/issues", "github.com/" + AUTHOR + "/spotyamp/issues")], [""],
+        ["Spotify is a trademark of Spotify AB."], ["SpotyAmp is not made or endorsed by Spotify."], [""],
+        ["Thanks for listening!", "hd"],
+      ];
+      abPane.replaceChildren(
+        h("div", { class: "sa-ab-logo" }, h("div", { class: "bars" }, ...Array.from({ length: 7 }, (_, i) => h("i", { style: { animationDelay: -i * 0.23 + "s" } }))), h("div", { class: "word" }, "SPOTYAMP")),
+        h("div", { class: "sa-ab-roll", "data-tip": "Hover to pause" }, h("div", { class: "in" }, ...credits.map(([t, c]) => h("div", { class: c || "" }, t || "\u00a0"))))
+      );
+    } else if (tab === "keys") {
+      const keys = [["Ctrl+Alt+W", "SpotyAmp \u2194 normal Spotify"], ["Z / X / C / V / B", "previous / play / pause / stop / next"], ["Space", "play / pause"], ["\u2190 / \u2192", "seek 5 s"], ["\u2191 / \u2193", "volume"], ["S / R", "shuffle / repeat"], ["J", "search"], ["L", "media library"], ["Esc", "close a menu or this window"]];
+      abPane.replaceChildren(h("div", { class: "sa-ab-text" }, ...keys.map(([k, d]) => h("div", { class: "key" }, h("b", {}, k), d))));
+    } else abPane.replaceChildren(h("div", { class: "sa-ab-text" }, ...abHistory()));
+  }
+  function openAbout() {
+    const L = st.layout || (st.layout = defaultLayout());
+    if (!(L.ab?.w > 0 && L.ab?.h > 0)) L.ab = { ...defaultLayout().ab, ...(L.ab || {}), w: defaultLayout().ab.w, h: defaultLayout().ab.h };
+    if (st.shade.ab) { st.shade.ab = false; store.set("shade", st.shade); } // About has no window shade
+    abShow("about");
+    showWin("ab", true);
+  }
+
+  root.append(W.main, W.eq, W.pl, W.ml, W.np, W.vz, W.cn, W.ab);
 
   // ------------------------------------------------------------------ layout, drag, resize
   const ZW = () => 275 * st.zoom;
@@ -586,12 +737,13 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       np: { x: rx, y: y + total - bh, w: npw, h: bh },
       vz: { x: rx + npw, y: y + total - bh, w: rw - npw, h: bh },
       cn: { x: x + 110 * z, y: y + 59 * z, w: 340, h: 340 },
+      ab: { x: Math.max(8, Math.round(innerWidth / 2 - 210)), y: 110, w: 420, h: 340 },
     };
   }
   function applyLayout() {
     root.style.setProperty("--z", st.zoom);
     const L = st.layout || (st.layout = defaultLayout());
-    for (const id of ["main", "eq", "pl", "ml", "np", "vz", "cn"]) {
+    for (const id of ["main", "eq", "pl", "ml", "np", "vz", "cn", "ab"]) {
       const w = W[id];
       const p = L[id] || defaultLayout()[id];
       const shaded = !!st.shade[id];
@@ -612,10 +764,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     eqBtn.querySelector(".sa-led").classList.toggle("on", !!st.shown.eq);
     plBtn.querySelector(".sa-led").classList.toggle("on", !!st.shown.pl);
   }
-  // Media Library picture: the playing track's cover is hidden while Now Playing already shows it (cover art
-  // tab); shown with lyrics, without Now Playing, and always for a selected playlist / album / artist
+  // Media Library picture: always the playing item's cover, whatever Now Playing shows (Canvas, the artist,
+  // lyrics) and whatever is selected in the list (the rows have their own pictures)
   function syncMlArt() {
-    W.ml.classList.toggle("sa-noart", !mlArt.dataset.preview && !!st.shown.np && !st.shade.np && st.npTab !== "lyrics");
+    W.ml.classList.remove("sa-noart"); // the picture panel always shows (Now Playing shows Canvas or the artist instead)
   }
   function saveLayout() {
     store.set("layout3", st.layout);
@@ -638,7 +790,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     applyLayout();
   }
   function rects(except) {
-    return ["main", "eq", "pl", "ml", "np", "vz", "cn"]
+    return ["main", "eq", "pl", "ml", "np", "vz", "cn", "ab"]
       .filter((id) => id !== except && !W[id].classList.contains("sa-off"))
       .map((id) => W[id].getBoundingClientRect());
   }
@@ -723,8 +875,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     seekPreview = null;
     S.Player.seek(Math.round(f * S.Player.getDuration()));
   });
-  hSlider(vol, 14, (f) => S.Player.setVolume(f));
-  vol.addEventListener("wheel", (e) => { e.preventDefault(); S.Player.setVolume(clamp(S.Player.getVolume() - Math.sign(e.deltaY) * 0.05, 0, 1)); });
+  // volume goes through setDevVolume: throttled, the final value always sent, the thumb follows the mouse
+  // (on a TV or speaker each change is a network round trip and getVolume() lags behind)
+  hSlider(vol, 14, (f) => !volLocked() && setDevVolume(f), (f) => { if (!volLocked()) setDevVolume(f, true); holdVolPreview(); });
+  vol.addEventListener("wheel", (e) => { e.preventDefault(); if (!volLocked()) volWheel(e); });
 
   // ------------------------------------------------------------------ menus
   let menuEl = null;
@@ -768,6 +922,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       { label: "Devices (Spotify Connect)", checked: st.shown.cn, fn: () => toggleCn() },
       { label: "Lyrics", fn: () => openML("lyrics") },
       { label: "Reset window layout", fn: () => { st.layout = defaultLayout(); st.shade = {}; store.set("shade", {}); saveLayout(); applyLayout(); } },
+      "-",
+      { label: "About SpotyAmp\u2026\tbuild " + (BUILD ? BUILD.date : "?"), fn: () => openAbout() },
       "-",
       { label: "Keyboard: Z prev  X play  C pause  V stop  B next", disabled: true },
       { label: "←/→ seek  ↑/↓ volume  J search  L library", disabled: true },
@@ -833,7 +989,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     seek.querySelector(".sa-thumb").style.left = f * (248 - 29) + "px";
     seek.querySelector(".fill").style.width = f * (248 - 29) + 14 + "px";
     // volume
-    const v = S.Player.getVolume();
+    const v = st.cnVolPreview ?? S.Player.getVolume();
     vol.querySelector(".sa-thumb").style.left = v * (68 - 14) + "px";
     vol.querySelector(".fill").style.width = v * 66 + "px";
     vol.dataset.tip = `Volume: ${Math.round(v * 100)}%`;
@@ -1128,15 +1284,21 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       st.lyrics = { uri, lines: [] };
       return;
     }
-    if (st.lyrics?.uri === uri) return;
-    st.lyrics = { uri, lines: [], loading: true };
+    if (st.lyrics?.uri === uri && !st.lyrics.failed) return; // cached (a failed lookup is tried again)
+    const mine = { uri, lines: [], loading: true };
+    st.lyrics = mine;
+    let res;
     try {
       const id = uri.split(":")[2];
       const r = await S.CosmosAsync.get(`https://spclient.wg.spotify.com/color-lyrics/v2/track/${id}?format=json&vocalRemoval=false&market=from_token`);
-      st.lyrics = { uri, lines: r?.lyrics?.lines || [], sync: r?.lyrics?.syncType, provider: r?.lyrics?.providerDisplayName };
+      // Spotify answers "no lyrics" with { code: 404 }; anything else without lyrics means the lookup failed
+      const failed = !r?.lyrics && r?.code !== 404;
+      res = { uri, lines: r?.lyrics?.lines || [], sync: r?.lyrics?.syncType, provider: r?.lyrics?.providerDisplayName, failed };
     } catch {
-      st.lyrics = { uri, lines: [] };
+      res = { uri, lines: [], failed: true }; // offline or a Spotify error: not the same as "no lyrics"
     }
+    if (st.lyrics !== mine) return; // the song changed (or a newer lookup started) while this was loading
+    st.lyrics = res;
     if (st.ml.view === "lyrics") renderML();
     renderNp();
   }
@@ -1246,27 +1408,99 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (t.artists?.items) return t.artists.items.map((a) => a.profile?.name).join(", ");
     return t.metadata?.artist_name || "";
   }
+  // ---------- podcasts: info and episodes (Spotify's ShowAPI), 50 at a time ----------
+  const coverOf = (arr, want) => {
+    const a = (arr || []).filter((x) => x?.url);
+    if (!a.length) return "";
+    return img(a.reduce((b, x) => (Math.abs((x.width || 300) - want) < Math.abs((b.width || 300) - want) ? x : b)).url);
+  };
+  // a release date is a calendar date (Spotify sends midnight UTC): show that date in every time zone
+  const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
+  function episodeRow(e) {
+    const ms = e.duration?.milliseconds || 0;
+    const ps = e.playedState || {};
+    const pos = ps.playPositionMilliseconds || 0;
+    const progress = ps.state === "COMPLETED" ? "played" : pos > 0 && ms ? Math.max(1, Math.ceil((ms - pos) / 60000)) + " min left" : "";
+    const video = (e.mediaTypes || []).includes("VIDEO");
+    const playable = e.playability?.playable !== false;
+    return {
+      uri: e.uri, name: e.name || "", episode: true, ms, video, playable,
+      c2: fmtDate(e.releaseDate?.isoString), c3: ms ? fmt(ms) : "", c4: playable ? progress : "not available",
+      img: coverOf(e.coverArt, 64), dim: !playable, played: ps.state === "COMPLETED",
+    };
+  }
+  // one page of a podcast's episodes (or an audiobook's chapters)
+  async function showPage(sh, offset) {
+    const SA = P.ShowAPI;
+    let c;
+    if (sh.book) c = await SA.getBookContents(sh.uri, { offset, limit: 50 });
+    else c = await SA.getContents(sh.uri, { offset, limit: 50 });
+    const items = c?.items || [];
+    if (c?.totalCount != null) sh.total = c.totalCount;
+    const next = c?.nextOffset;
+    const more = next != null && next > offset && items.length > 0 && (sh.total == null || next < sh.total);
+    return { rows: items.map(episodeRow), next: more ? next : null };
+  }
+  async function fetchShow(uri) {
+    const m = await P.ShowAPI.getMetadata(uri);
+    const book = typeOf(uri) === "audiobook" || /book/i.test(JSON.stringify(m.showTypes || "") + (m.podcastType || ""));
+    const sh = { uri, book, name: m.name || "", publisher: m.publisherName || "", desc: m.description || "", img: coverOf(m.coverArt, 300), next: 0, total: null };
+    const pg = await showPage(sh, 0);
+    sh.next = pg.next;
+    if (sh.total == null && pg.next == null) sh.total = pg.rows.length;
+    return { show: sh, rows: pg.rows };
+  }
+  async function moreEpisodes() {
+    const sh = st.ml.show;
+    if (!sh || sh.next == null || sh.busy) return;
+    sh.busy = true;
+    sh.moreFailed = false;
+    try {
+      const pg = await showPage(sh, sh.next);
+      if (st.ml.show !== sh) return; // left the podcast meanwhile
+      st.ml.rows.push(...pg.rows);
+      sh.next = pg.next;
+    } catch {
+      sh.moreFailed = true; // no automatic retry on scroll: the list shows RETRY
+    } finally {
+      sh.busy = false;
+    }
+    if (st.ml.show === sh) renderML();
+  }
+  // long podcasts: the next 50 episodes when the list is scrolled near its end
+  mlList.addEventListener("scroll", () => {
+    const sh = st.ml.show;
+    if (!sh || sh.next == null || sh.busy || sh.moreFailed || mlList.scrollTop + mlList.clientHeight < mlList.scrollHeight - 200) return;
+    moreEpisodes();
+  });
+  // a song's album cover for list thumbnails: the small size when the data has labelled sizes
+  function trackImg(t) {
+    const im = t?.album?.images || t?.images || [];
+    const pick = im.find((x) => x.label === "small") || im[0];
+    return img(pick?.url || gqlImage(t) || t?.metadata?.image_small_url || t?.metadata?.image_url || "");
+  }
   async function fetchTracks(uri) {
     const tp = typeOf(uri);
     if (tp === "playlist") {
       const r = await P.PlaylistAPI.getContents(uri, { limit: 2000 });
-      return { title: r.name || "", rows: r.items.map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), album: t.album?.name || "", ms: durMs(t.duration) })) };
+      return { title: r.name || "", rows: r.items.map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), album: t.album?.name || "", ms: durMs(t.duration), img: trackImg(t) })) };
     }
     if (tp === "album") {
       const r = await S.GraphQL.Request(S.GraphQL.Definitions.getAlbum, { uri, locale: "", offset: 0, limit: 300 });
       const a = r.data?.albumUnion;
-      return { title: a?.name || "", rows: (a?.tracksV2?.items || []).map((x) => ({ uri: x.track.uri, uid: x.uid, name: x.track.name, artist: artistsOf(x.track), album: a.name, ms: durMs(x.track.duration) })) };
+      const cover = img(gqlImage(a));
+      return { title: a?.name || "", rows: (a?.tracksV2?.items || []).map((x) => ({ uri: x.track.uri, uid: x.uid, name: x.track.name, artist: artistsOf(x.track), album: a.name, ms: durMs(x.track.duration), img: cover })) };
     }
     if (uri?.includes(":collection") || tp === "collection") {
       const r = await P.LibraryAPI.getTracks({ limit: 5000, offset: 0 });
-      return { title: "Liked Songs", rows: r.items.map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), album: t.album?.name || "", ms: durMs(t.duration) })) };
+      return { title: "Liked Songs", rows: r.items.map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), album: t.album?.name || "", ms: durMs(t.duration), img: trackImg(t) })) };
     }
     if (tp === "artist") {
       try {
         const r = await S.GraphQL.Request(S.GraphQL.Definitions.queryArtistOverview, { uri, locale: "", includePrerelease: true });
         const a = r.data?.artistUnion;
         const top = a?.discography?.topTracks?.items || [];
-        if (top.length) return { title: a.profile?.name + " — popular", rows: top.map((x) => ({ uri: x.track.uri, uid: x.uid, name: x.track.name, artist: artistsOf(x.track), album: x.track.albumOfTrack?.name || "", ms: durMs(x.track.duration) })) };
+        if (top.length) return { title: a.profile?.name + " — popular", rows: top.map((x) => ({ uri: x.track.uri, uid: x.uid, name: x.track.name, artist: artistsOf(x.track), album: x.track.albumOfTrack?.name || "", ms: durMs(x.track.duration), img: trackImg(x.track) })) };
       } catch {}
     }
     return null;
@@ -1278,7 +1512,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     try {
       q = await P.PlayerAPI.getQueue();
     } catch {}
-    const queued = (q?.queued || []).map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), ms: durMs(t.duration), queued: true }));
+    const queued = (q?.queued || []).map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), ms: durMs(t.duration), queued: true, img: trackImg(t) }));
     if (force || ctx !== st.pl.ctxUri) {
       st.pl.ctxUri = ctx;
       st.pl.ctxRows = null;
@@ -1295,9 +1529,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     let rows = st.pl.ctxRows;
     if (!rows) {
       // no browsable context (radio, artist mix, podcast...): show what the player will play
-      const prev = (d.previousItems || []).slice(-5).map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), ms: durMs(t.duration), dim: true }));
-      const cur = d.item ? [{ uri: d.item.uri, uid: d.item.uid, name: d.item.name, artist: artistsOf(d.item), ms: S.Player.getDuration() }] : [];
-      const next = (q?.nextUp || []).map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), ms: durMs(t.duration) }));
+      const prev = (d.previousItems || []).slice(-5).map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), ms: durMs(t.duration), dim: true, img: trackImg(t) }));
+      const cur = d.item ? [{ uri: d.item.uri, uid: d.item.uid, name: d.item.name, artist: artistsOf(d.item), ms: S.Player.getDuration(), img: trackImg(d.item) }] : [];
+      const next = (q?.nextUp || []).map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), ms: durMs(t.duration), img: trackImg(t) }));
       rows = [...prev, ...cur, ...next];
       st.pl.fromQueue = true;
     } else st.pl.fromQueue = false;
@@ -1314,6 +1548,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       const row = h(
         "div",
         { class: `sa-row ${cls || ""} ${isCur ? "cur" : ""} ${st.pl.sel.has(i) ? "sel" : ""}`, "data-i": i },
+        r.img ? h("img", { class: "pth", src: r.img, loading: "lazy", alt: "", draggable: "false" }) : h("div", { class: "pth" }),
         h("span", { class: "t" }, `${n}. ${r.artist ? r.artist + " - " : ""}${r.name}`),
         h("span", { class: "d" }, r.ms ? fmt(r.ms) : "")
       );
@@ -1321,9 +1556,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       return row;
     };
     if (st.pl.queued.length) {
-      frag.append(h("div", { class: "sa-row hdr" }, h("span", { class: "t" }, "Queued next"), h("span", { class: "d" }, "")));
+      frag.append(h("div", { class: "sa-row hdr" }, h("div", { class: "pth sp" }), h("span", { class: "t" }, "Queued next"), h("span", { class: "d" }, "")));
       st.pl.queued.forEach((r, k) => frag.append(mk(r, "q" + k, "Q" + (k + 1), "q")));
-      frag.append(h("div", { class: "sa-row hdr" }, h("span", { class: "t" }, st.pl.fromQueue ? "Up next" : st.pl.title || "Now playing"), h("span", { class: "d" }, "")));
+      frag.append(h("div", { class: "sa-row hdr" }, h("div", { class: "pth sp" }), h("span", { class: "t" }, st.pl.fromQueue ? "Up next" : st.pl.title || "Now playing"), h("span", { class: "d" }, "")));
     }
     st.pl.rows.forEach((r, i) => frag.append(mk(r, i, i + 1, r.dim ? "dim" : "")));
     plList.replaceChildren(frag);
@@ -1475,6 +1710,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     round: it.type === "artist",
     container: true,
   });
+  const STALE = new Error("stale"); // a newer loadML started while this one waited
   async function loadML() {
     renderTree();
     const v = st.ml.view;
@@ -1489,31 +1725,43 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const label = TREE.flatMap((g) => g[1]).find((x) => x[0] === v)?.[1] || "";
     mlCrumb.textContent = st.ml.container ? label + "  ▸  " + st.ml.container.name : label;
     mlStatus.textContent = "LOADING…";
+    const gen = (st.ml.gen = (st.ml.gen || 0) + 1); // a newer loadML makes this one's results stale
+    // every answer is checked before it is written: a slower, older answer must not replace a newer list
+    const fresh = (x) => { if (gen !== st.ml.gen) throw STALE; return x; };
     st.ml.rows = [];
     st.ml.special = null;
+    st.ml.show = null;
+    const isShow = !!st.ml.container && ["show", "audiobook"].includes(typeOf(st.ml.container.uri));
+    // the old list must not stay clickable while the new one loads
+    if (st.ml.container) mlList.replaceChildren(h("div", { class: "sa-msg" }, isShow ? "Loading episodes\u2026" : "Loading\u2026"));
     try {
-      if (st.ml.container) {
-        const r = await fetchTracks(st.ml.container.uri);
+      if (isShow) {
+        const r = fresh(await fetchShow(st.ml.container.uri));
+        st.ml.show = r.show;
+        st.ml.rows = r.rows;
+        mlCrumb.textContent = label + "  ▸  " + r.show.name; // its picture is in the episode list's header
+      } else if (st.ml.container) {
+        const r = fresh(await fetchTracks(st.ml.container.uri));
         if (r) {
           st.ml.rows = r.rows.map((t) => ({ ...t, c2: t.artist, c3: fmt(t.ms) }));
           mlCrumb.textContent = label + "  ▸  " + (r.title || st.ml.container.name);
         } else st.ml.special = "noopen";
       } else if (v === "home") {
-        const r = await loadHome(st.ml.homeFacet);
+        const r = fresh(await loadHome(st.ml.homeFacet));
         st.ml.rows = r.rows;
         if (r.greeting) mlCrumb.textContent = r.greeting;
       } else if (v === "recent") {
-        const r = await P.RecentlyPlayedAPI.getContexts();
+        const r = fresh(await P.RecentlyPlayedAPI.getContexts());
         st.ml.rows = (r || []).map(containerRow);
       } else if (["playlists", "albums", "artists", "shows"].includes(v)) {
         const want = { playlists: ["playlist", "folder"], albums: ["album", "pre-release-album"], artists: ["artist"], shows: ["show", "audiobook"] }[v];
-        st.ml.rows = (await library()).filter((i) => want.includes(i.type)).map(containerRow);
+        st.ml.rows = fresh(await library()).filter((i) => want.includes(i.type)).map(containerRow);
       } else if (v === "liked") {
-        const r = await fetchTracks("spotify:user:" + (P.username || "me") + ":collection");
+        const r = fresh(await fetchTracks("spotify:user:" + (P.username || "me") + ":collection"));
         st.ml.rows = r.rows.map((t) => ({ ...t, c2: t.artist, c3: fmt(t.ms) }));
         st.ml.likedContext = true;
       } else if (v === "search") {
-        if (st.ml.query) await runSearch(st.ml.query);
+        if (st.ml.query) await runSearch(st.ml.query, fresh);
         else st.ml.special = "searchhint";
       } else if (v === "lyrics") {
         st.ml.special = "lyrics";
@@ -1525,13 +1773,15 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         st.ml.special = "nowplaying";
       }
     } catch (err) {
+      if (err === STALE || gen !== st.ml.gen) return;
       st.ml.special = "error";
       st.ml.error = String(err?.message || err);
     }
+    if (gen !== st.ml.gen) return;
     renderML();
   }
-  async function runSearch(q) {
-    const r = await S.GraphQL.Request(S.GraphQL.Definitions.searchModalResults, { searchTerm: q, offset: 0, limit: 50, numberOfTopResults: 50, includeAudiobooks: true, includeAuthors: false, includePreReleases: true });
+  async function runSearch(q, fresh = (x) => x) {
+    const r = fresh(await S.GraphQL.Request(S.GraphQL.Definitions.searchModalResults, { searchTerm: q, offset: 0, limit: 50, numberOfTopResults: 50, includeAudiobooks: true, includeAuthors: false, includePreReleases: true }));
     const items = r.data?.searchV2?.topResultsV2?.itemsV2 || [];
     st.ml.rows = items
       .map((x) => x.item?.data)
@@ -1700,31 +1950,52 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       return;
     }
     if (sp === "error") {
-      mlList.replaceChildren(h("div", { class: "sa-msg" }, "Could not load: " + st.ml.error));
+      mlList.replaceChildren(h("div", { class: "sa-msg" }, "Could not load: " + st.ml.error, h("div", { style: { marginTop: "10px" } }, h("span", { class: "sa-fbtn", style: { display: "inline-flex", padding: "0 10px", height: "20px" }, onclick: () => loadML() }, "RETRY"))));
       status("ERROR");
       return;
     }
     const tracksView = st.ml.container || v === "liked";
+    const sh = st.ml.show;
     const frag = document.createDocumentFragment();
-    frag.append(h("div", { class: "sa-cols" }, h("span", { class: "t" }, tracksView ? "Title" : "Name"), h("span", { class: "c2" }, tracksView ? "Artist" : "By"), h("span", { class: "c3" }, tracksView ? "Time" : "Type")));
+    if (sh) {
+      frag.append(
+        h("div", { class: "sa-show" },
+          sh.img ? h("img", { src: sh.img, alt: "", draggable: "false" }) : null,
+          h("div", { class: "i" },
+            h("div", { class: "n" }, sh.name),
+            h("div", { class: "p" }, [sh.publisher, sh.total != null ? sh.total + (sh.book ? " chapter" : " episode") + (sh.total === 1 ? "" : "s") : ""].filter(Boolean).join("  ·  ")),
+            h("div", { class: "d" }, sh.desc)))
+      );
+      frag.append(h("div", { class: "sa-cols" }, h("span", { class: "t" }, sh.book ? "Chapter" : "Episode"), h("span", { class: "c2" }, "Date"), h("span", { class: "c3" }, "Length"), h("span", { class: "c4" }, "Progress")));
+      if (!st.ml.rows.length) frag.append(h("div", { class: "sa-msg" }, sh.book ? "This audiobook has no chapters." : "This podcast has no episodes yet."));
+    } else frag.append(h("div", { class: "sa-cols" }, h("span", { class: "t" }, tracksView ? "Title" : "Name"), h("span", { class: "c2" }, tracksView ? "Artist" : "By"), h("span", { class: "c3" }, tracksView ? "Time" : "Type")));
     const curUri = S.Player.data?.item?.uri;
-    const thumbs = !tracksView && st.ml.rows.some((r) => r.img);
+    const thumbs = tracksView || st.ml.rows.some((r) => r.img); // song lists always: a placeholder if a song has no cover
     mlList.classList.toggle("th", thumbs);
+    mlList.classList.toggle("ep", !!sh);
     st.ml.rows.forEach((r, i) => {
       if (r.hdr) return frag.append(h("div", { class: "sa-row hdr home" }, esc(r.name)));
       frag.append(
         h(
           "div",
-          { class: `sa-row ${st.ml.sel.has(i) ? "sel" : ""} ${r.uri === curUri || r.uri === S.Player.data?.context?.uri ? "cur" : ""}`, "data-i": i },
-          thumbs ? (r.img ? h("img", { class: "th" + (r.round ? " round" : ""), src: r.img, loading: "lazy", alt: "" }) : h("div", { class: "th-ph" })) : null,
-          h("span", { class: "t" }, (r.container && !thumbs ? "▸ " : "") + esc(r.name)),
+          { class: `sa-row ${st.ml.sel.has(i) ? "sel" : ""} ${r.uri === curUri || r.uri === S.Player.data?.context?.uri ? "cur" : ""} ${r.dim ? "dim na" : ""} ${r.played ? "played" : ""}`, "data-i": i },
+          thumbs ? (r.img ? h("img", { class: "th" + (r.round ? " round" : ""), src: r.img, loading: "lazy", alt: "", draggable: "false" }) : h("div", { class: "th-ph" })) : null,
+          h("span", { class: "t" }, (r.container && !thumbs ? "▸ " : "") + esc(r.name), r.video ? h("span", { class: "sa-tag" }, "VIDEO") : null),
           h("span", { class: "c2" }, esc(r.c2)),
-          h("span", { class: "c3" }, esc(r.c3))
+          h("span", { class: "c3" }, esc(r.c3)),
+          sh ? h("span", { class: "c4" }, esc(r.c4 || "")) : null
         )
       );
     });
+    if (sh?.next != null)
+      frag.append(
+        sh.moreFailed
+          ? h("div", { class: "sa-msg" }, "Couldn't load more. ", h("span", { class: "sa-link", onclick: () => moreEpisodes() }, "Retry"))
+          : h("div", { class: "sa-msg" }, "Loading more\u2026")
+      );
     mlList.replaceChildren(frag);
     const total = st.ml.rows.reduce((a, r) => a + (r.ms || 0), 0);
+    if (sh) return status(`${sh.total ?? st.ml.rows.length} ${sh.book ? "CHAPTERS" : "EPISODES"}${sh.book ? "" : "  —  NEWEST FIRST"}  —  DOUBLE-CLICK TO PLAY`);
     status(`${st.ml.rows.filter((r) => !r.hdr).length} ITEMS${total ? "  " + fmt(total) : ""}${tracksView ? "  —  DOUBLE-CLICK TO PLAY" : "  —  DOUBLE-CLICK TO OPEN, RIGHT-CLICK TO PLAY"}`);
   }
   async function transfer(d) {
@@ -1770,12 +2041,56 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (f == null || !Number.isFinite(f)) return;
     f = clamp(f, 0, 1);
     st.cnVolPreview = f;
+    clearTimeout(st.cnPrevT); // a new value keeps the preview: no snapping back mid-drag
     const now = Date.now();
     clearTimeout(st.cnVolT);
     const send = () => { st.cnVolSent = Date.now(); S.Player.setVolume(f); };
     if (final || now - (st.cnVolSent || 0) > 120) send();
     else st.cnVolT = setTimeout(send, 120);
     updateCnVol();
+  }
+  // show the value just set until the device has had time to confirm it
+  function holdVolPreview() {
+    clearTimeout(st.cnPrevT);
+    st.cnPrevT = setTimeout(() => (st.cnVolPreview = null), 1500);
+  }
+  // n steps of 5 %, counted from the last value set (not the device's lagging one); throttled to the device
+  function volStep(n) {
+    if (volLocked()) return;
+    setDevVolume((st.cnVolPreview ?? S.Player.getVolume()) + n * 0.05);
+    holdVolPreview();
+  }
+  // a wheel notch is one step however fast the notches come; a trackpad's many small events add up the same way
+  function volWheel(e) {
+    if (!e.deltaY) return;
+    // lines or pages (a classic mouse wheel on some systems): every event is a notch, whatever its size
+    if (e.deltaMode !== 0) {
+      st.wheelAcc = 0;
+      return volStep(-Math.sign(e.deltaY));
+    }
+    const now = Date.now();
+    const fresh = now - (st.wheelAt || 0) > 250; // the start of a gesture (or a single wheel notch)
+    if (fresh) st.wheelAcc = 0;
+    st.wheelAt = now;
+    const d = e.deltaY;
+    // pixels (trackpads, and mouse wheels in pixels): every 100 px is a step and the rest carries over, so a
+    // movement gives the same steps however it is split into events. A change of direction starts again.
+    if (Math.sign(st.wheelAcc || 0) === -Math.sign(d)) st.wheelAcc = 0;
+    st.wheelAcc = (st.wheelAcc || 0) + d;
+    let steps = Math.trunc(st.wheelAcc / 100);
+    if (!steps && fresh && Math.abs(d) >= 40) {
+      // a single wheel notch smaller than a step still moves the volume one step
+      st.wheelAcc = 0;
+      return volStep(-Math.sign(d));
+    }
+    if (!steps) return;
+    st.wheelAcc -= steps * 100;
+    volStep(-steps);
+  }
+  // like the Devices slider: no volume changes while a device reports none, or playback is moving
+  function volLocked() {
+    const s2 = P.ConnectAPI?.state, act = s2?.activeDevice;
+    return !!((act && act.volume == null) || st.cnBusy || s2?.connectingDevice);
   }
   function updateCnVol() {
     if (!cnVolEl) return;
@@ -1836,17 +2151,12 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       if (e.button !== 0 || volNA) return;
       e.stopPropagation();
       setDevVolume(fromX(e));
-      st.dragging = { kind: "slider", move: (ev) => setDevVolume(fromX(ev)), end: (ev) => { setDevVolume(fromX(ev), true); clearTimeout(st.cnPrevT); st.cnPrevT = setTimeout(() => (st.cnVolPreview = null), 1500); } };
+      st.dragging = { kind: "slider", move: (ev) => setDevVolume(fromX(ev)), end: (ev) => { setDevVolume(fromX(ev), true); holdVolPreview(); } };
     });
     trk.addEventListener("wheel", (e) => {
       e.preventDefault();
-      if (volNA) return;
-      const now = Date.now();
-      if (now - (st.cnWheelAt || 0) < 150 || !e.deltaY) return; // one 5% step per notch, not per trackpad event
-      st.cnWheelAt = now;
-      setDevVolume((st.cnVolPreview ?? S.Player.getVolume()) - Math.sign(e.deltaY) * 0.05, true);
-      clearTimeout(st.cnPrevT);
-      st.cnPrevT = setTimeout(() => (st.cnVolPreview = null), 1500);
+      if (volNA || !e.deltaY) return;
+      volWheel(e);
     });
     const row = (d) => {
       const busy = st.cnBusy === d.id || s2.connectingDevice?.id === d.id;
@@ -1899,6 +2209,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const r = st.ml.rows[i];
     if (!r || r.hdr) return;
     if (r.container) return S.Player.playUri(r.uri);
+    if (r.episode && !r.playable) return toast("This episode isn't available");
     const ctx = st.ml.container?.uri || (st.ml.view === "liked" ? "spotify:user:" + P.username + ":collection" : null);
     try {
       if (ctx) await S.Player.playUri(ctx, {}, { skipTo: { uri: r.uri, uid: r.uid, index: i } });
@@ -1912,7 +2223,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (i != null) mlPlay(i);
   }
   async function mlEnqueueSelected() {
-    const rows = [...st.ml.sel].map((i) => st.ml.rows[i]).filter((r) => r && !r.container && !r.hdr);
+    const rows = [...st.ml.sel].map((i) => st.ml.rows[i]).filter((r) => r && !r.container && !r.hdr && r.playable !== false);
     if (!rows.length) return toast("Select tracks first");
     await S.addToQueue(rows.map((r) => ({ uri: r.uri })));
     toast(`Added ${rows.length} to queue`);
@@ -1939,14 +2250,6 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       st.ml.anchor = i;
     }
     mlList.querySelectorAll(".sa-row[data-i]").forEach((r) => r.classList.toggle("sel", st.ml.sel.has(+r.dataset.i)));
-    // show the selected playlist / album / artist in the picture panel
-    const picked = st.ml.rows[i];
-    if (picked?.img && picked.container) {
-      mlArt.style.backgroundImage = `url("${picked.img}")`;
-      mlArt.dataset.tip = picked.name + " (click: back to the playing track)";
-      mlArt.dataset.preview = "1";
-      syncMlArt();
-    }
   });
   mlList.addEventListener("dblclick", (e) => {
     const row = e.target.closest(".sa-row[data-i]");
@@ -1966,12 +2269,36 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         { label: "Open", fn: () => mlOpenContainer(r) },
         { label: "Show in normal Spotify", fn: () => showInSpotify(r.uri) },
       ]);
+    else if (r?.episode) episodeMenu(e, [...st.ml.sel].map((k) => st.ml.rows[k]).filter(Boolean), i);
     else trackMenu(e, [...st.ml.sel].map((k) => st.ml.rows[k]), { play: () => mlPlay(i) });
   });
+  function episodeMenu(e, rows, i) {
+    const ok = rows.filter((x) => x.playable);
+    const allPlayed = rows.every((x) => x.played);
+    menu(e, [
+      { label: "Play", disabled: !st.ml.rows[i]?.playable, fn: () => mlPlay(i) },
+      { label: "Add to queue", disabled: !ok.length, fn: async () => { await S.addToQueue(ok.map((x) => ({ uri: x.uri }))); toast(ok.length > 1 ? `Added ${ok.length} to queue` : "Added to queue"); setTimeout(() => loadPlaylist(), 400); } },
+      { label: allPlayed ? "Mark as unplayed" : "Mark as played", fn: () => markPlayed(rows, !allPlayed) },
+      "-",
+      { label: "Show in normal Spotify", fn: () => showInSpotify(st.ml.rows[i].uri) },
+    ]);
+  }
+  async function markPlayed(rows, played) {
+    let failed = 0;
+    for (const x of rows) {
+      try {
+        await (played ? P.LibraryAPI.markAsPlayed(x.uri) : P.LibraryAPI.markAsUnPlayed(x.uri));
+        x.played = played;
+        if (x.playable) x.c4 = played ? "played" : "";
+      } catch {
+        failed++;
+      }
+    }
+    if (failed) toast(`Couldn't change ${failed} of ${rows.length}`);
+    renderML();
+  }
 
   function updateArt() {
-    mlArt.dataset.preview = "";
-    mlArt.dataset.tip = "Now playing: click for track info";
     const it = S.Player.data?.item;
     const u = it?.metadata?.image_large_url || it?.metadata?.image_url || it?.images?.[0]?.url;
     mlArt.style.backgroundImage = u ? `url("${img(u)}")` : "none";
@@ -1991,30 +2318,239 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   }
 
   // ------------------------------------------------------------------ now playing window
+  // the tab Now Playing actually shows: DESCRIPTION only for episodes (the choice is kept for the next one)
+  const isEpisode = () => typeOf(S.Player.data?.item?.uri || "") === "episode";
+  function npShownTab() {
+    if (st.npTab === "desc") return isEpisode() ? "desc" : "cover";
+    return st.npTab === "lyrics" && lyricsAvailable() ? "lyrics" : "cover";
+  }
+  // episode description: Spotify's HTML, rebuilt as plain paragraphs and links (nothing else is kept)
+  async function loadEpisodeDesc() {
+    const uri = S.Player.data?.item?.uri;
+    if (!uri || typeOf(uri) !== "episode") return;
+    if (st.epDesc?.uri === uri && !st.epDesc.failed) return;
+    const mine = { uri, loading: true };
+    st.epDesc = mine;
+    let res;
+    try {
+      const e = await P.ShowAPI.getEpisodeOrChapter(uri);
+      res = { uri, html: e?.htmlDescription || "", text: e?.description || "", date: e?.releaseDate?.isoString, show: e?.podcast?.name || "" };
+    } catch {
+      res = { uri, failed: true };
+    }
+    if (st.epDesc === mine) st.epDesc = res;
+  }
+  function descNodes(html, text) {
+    const out = [];
+    if (!html) return text ? [h("p", {}, text)] : [];
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    let p = h("p");
+    const flush = () => { if (p.textContent.trim()) out.push(p); p = h("p"); };
+    const walk = (n) => {
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3) p.append(c.textContent);
+        else if (c.nodeName === "BR") p.append(h("br"));
+        else if (c.nodeName === "A" && /^https?:/i.test(c.getAttribute("href") || "")) {
+          const href = c.getAttribute("href");
+          // a real link (keyboard, screen readers) that opens in the browser
+          p.append(h("a", { class: "sa-link", href, rel: "noopener noreferrer", "data-tip": href, onclick: (e) => { e.preventDefault(); window.open(href, "_blank"); } }, c.textContent));
+        } else if (/^(P|DIV|UL|OL|LI|H\d)$/.test(c.nodeName)) { flush(); if (c.nodeName === "LI") p.append("• "); walk(c); flush(); }
+        else walk(c);
+      }
+    };
+    walk(doc.body);
+    flush();
+    return out;
+  }
+  let npDescUri = null;
+  function renderNpDesc() {
+    const it = S.Player.data?.item, D = st.epDesc;
+    const key = D && D.uri === it?.uri ? D.uri + (D.loading ? "?" : D.failed ? "!" : "") : "";
+    if (key === npDescUri) return;
+    npDescUri = key;
+    if (!D || D.uri !== it?.uri || D.loading) return npDesc.replaceChildren(h("p", { class: "m" }, "Loading description\u2026"));
+    if (D.failed) return npDesc.replaceChildren(h("p", { class: "m" }, "Couldn't load the description. ", h("a", { class: "sa-link", href: "#", onclick: (e) => { e.preventDefault(); loadEpisodeDesc().then(renderNp); } }, "Try again")));
+    const body = descNodes(D.html, D.text);
+    npDesc.replaceChildren(
+      h("div", { class: "h" }, it?.name || ""),
+      h("div", { class: "s" }, [D.show, fmtDate(D.date)].filter(Boolean).join("  ·  ")),
+      ...(body.length ? body : [h("p", { class: "m" }, "This episode has no description.")])
+    );
+    npDesc.scrollTop = 0;
+  }
+  // Now Playing offers LYRICS only when there is something behind it. While a new song's lyrics are still
+  // being looked up, keep the previous answer so the button doesn't flash on and off.
+  let npHasLyrics = false;
+  function lyricsAvailable() {
+    const it = S.Player.data?.item, L = st.lyrics;
+    if (!it?.uri || typeOf(it.uri) !== "track") return (npHasLyrics = false);
+    if (!L || L.uri !== it.uri) {
+      if (!L?.loading) loadLyrics().then(renderNp); // e.g. player data arrived after start-up
+      return npHasLyrics;
+    }
+    if (L.loading) return npHasLyrics;
+    return (npHasLyrics = !!(L.lines?.length || L.failed));
+  }
+  // LYRICS is shown: the user's choice, unless the song has no lyrics (the choice is kept for the next song)
+  const npShowsLyrics = () => npShownTab() === "lyrics";
   function setNpTab(t) {
     st.npTab = t;
     store.set("npTab", t);
     syncMlArt();
     if (t === "lyrics") loadLyrics().then(renderNp);
+    if (t === "desc") loadEpisodeDesc().then(renderNp);
     renderNp();
   }
   let npLyrUri = null;
+  // Canvas (Spotify's short looping clip) when the song has one; otherwise the artist's header photo,
+  // otherwise the cover. Loaded per song; the header photo is cached per artist.
+  const artistHeaders = new Map();
+  // Spotify's Settings > Display > Canvas (product state "canvas-disabled")
+  const canvasOff = () => ["1", "true"].includes(String(P.ProductStateAPI?.getCachedValues?.()?.["canvas-disabled"]));
+  async function loadHero() {
+    const it = S.Player.data?.item;
+    const uri = it?.uri;
+    if (!uri || typeOf(uri) !== "track" || st.hero?.uri === uri) return;
+    const mine = { uri, canvas: null, still: null, header: null };
+    st.hero = mine;
+    const G = S.GraphQL;
+    try {
+      const c = await G.Request(G.Definitions.canvas, { trackUri: uri });
+      const cv = c?.data?.trackUnion?.canvas;
+      if (cv?.fileId && /VIDEO/i.test(cv.type || "")) mine.canvas = cv.fileId;
+      else if (cv?.url && /IMAGE|GIF/i.test(cv.type || "")) mine.still = cv.url; // a still (or GIF) Canvas
+    } catch {}
+    // the artist's photo is fetched either way: it shows when the Canvas is off or a music video plays
+    const art = it.artists?.[0]?.uri;
+    if (art) {
+      if (!artistHeaders.has(art)) {
+        try {
+          const a = await G.Request(G.Definitions.queryArtistOverview, { uri: art, locale: "", includePrerelease: false });
+          const src = a?.data?.artistUnion?.headerImage?.data?.sources || [];
+          artistHeaders.set(art, src.sort((x, y) => (y.maxWidth || 0) - (x.maxWidth || 0)).find((x) => (x.maxWidth || 0) <= 1920)?.url || src[0]?.url || "");
+        } catch {
+          // not cached: tried again next time
+        }
+      }
+      mine.header = artistHeaders.get(art) || null;
+    }
+    if (st.hero === mine) renderNp();
+  }
+  // the Canvas plays only while it can be seen, and stops while a music video plays
+  function syncCanvas() {
+    const it = S.Player.data?.item;
+    const hero = st.hero?.uri === it?.uri ? st.hero : null;
+    // the picture behind: a still Canvas (unless Canvas is off or a video plays), else the artist's photo,
+    // else the cover
+    const still = hero?.still && !canvasOff() && !videoState().on ? hero.still : null;
+    const pic = still || hero?.header || "";
+    const bg = pic || npCover.dataset.cover || "";
+    const css = bg ? `url("${bg}")` : "none";
+    if (npCover.style.backgroundImage !== css) npCover.style.backgroundImage = css;
+    npCover.classList.toggle("hero", !!pic);
+    const want = !!hero?.canvas && !canvasOff() && npShownTab() === "cover" && st.mode === "classic" && st.shown.np && !st.shade.np && !document.hidden && !videoState().on;
+    if (want) {
+      if (npCanvas.dataset.src !== hero.canvas) {
+        npCanvas.dataset.src = hero.canvas;
+        delete npCanvas.dataset.ready; // until this clip has its first frame
+        npCanvas.pause();
+        npCanvas.style.display = "none"; // the photo shows until the new clip is ready
+        loadCanvasClip(hero.canvas).catch(() => {
+          if (npCanvas.dataset.src !== hero.canvas) return;
+          delete npCanvas.dataset.src; // coming back to this song tries again
+          if (st.hero?.canvas === hero.canvas) st.hero.canvas = null; // unplayable: the photo instead
+          renderNp();
+        });
+      }
+      if (npCanvas.dataset.ready === hero.canvas) {
+        npCanvas.style.display = "block";
+        // like Spotify: the loop holds still while the music is paused
+        if (!S.Player.isPlaying()) npCanvas.pause();
+        else if (npCanvas.paused) npCanvas.play().catch((e) => e?.name !== "AbortError" && canvasFailed()); // AbortError: paused again meanwhile
+      }
+    } else if (!npCanvas.paused || npCanvas.style.display !== "none") {
+      npCanvas.pause();
+      npCanvas.style.display = "none";
+    }
+  }
+  // Spotify's Canvas .mp4 is H.264, which this Spotify build can't decode (Spotify's own view uses its video
+  // pipeline). So the clip's VP9 version is fetched from Spotify's video manifest and fed to the <video>
+  // through Media Source: an init segment and two or three 4-second segments.
+  async function loadCanvasClip(fileId) {
+    const m = await S.CosmosAsync.get(`https://spclient.wg.spotify.com/manifests/v9/json/sources/${fileId}/options/supports_drm`);
+    const c = m?.contents?.[0];
+    const webm = (c?.profiles || []).filter((x) => x.file_type === "webm" && /vp9/i.test(x.video_codec || "")).sort((a, b) => a.video_width - b.video_width);
+    const pr = webm.find((x) => x.video_width >= 480) || webm[webm.length - 1];
+    if (!pr || !m.base_urls?.length || !window.MediaSource) throw new Error("no playable clip");
+    const url = (t, ts) => m.base_urls[0] + t.replace("{{profile_id}}", pr.id).replace("{{file_type}}", pr.file_type).replace("{{segment_timestamp}}", ts);
+    const parts = [url(m.initialization_template, 0)];
+    for (let ts = 0; ts * 1000 < (c.end_time_millis || 0); ts += c.segment_length || 4) parts.push(url(m.segment_template, ts));
+    const bufs = await Promise.all(parts.map(async (u) => { const res = await fetch(u); if (!res.ok) throw new Error(res.status); return res.arrayBuffer(); }));
+    if (npCanvas.dataset.src !== fileId) return; // the song changed meanwhile
+    const ms = new MediaSource();
+    const old = npCanvas.src;
+    npCanvas.src = URL.createObjectURL(ms);
+    if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+    await new Promise((res) => ms.addEventListener("sourceopen", res, { once: true }));
+    const sb = ms.addSourceBuffer('video/webm; codecs="vp9"');
+    for (const b of bufs) {
+      sb.appendBuffer(b);
+      await new Promise((res, rej) => { sb.addEventListener("updateend", res, { once: true }); sb.addEventListener("error", rej, { once: true }); });
+    }
+    ms.endOfStream();
+    // ready once the first frame is decoded (not just buffered); a decoding error fails this load
+    await new Promise((res, rej) => {
+      if (npCanvas.readyState >= 2) return res();
+      const done = (f) => () => { npCanvas.removeEventListener("loadeddata", ok); npCanvas.removeEventListener("error", bad); clearTimeout(t); f(); };
+      const ok = done(res), bad = done(() => rej(new Error("decode")));
+      const t = setTimeout(bad, 8000);
+      npCanvas.addEventListener("loadeddata", ok);
+      npCanvas.addEventListener("error", bad);
+    });
+    if (npCanvas.dataset.src !== fileId) return;
+    npCanvas.dataset.ready = fileId;
+    syncCanvas();
+  }
+  // a clip that fails while playing (decoding error): the photo instead
+  function canvasFailed() {
+    const id = npCanvas.dataset.src;
+    if (!id) return;
+    npCanvas.pause();
+    npCanvas.style.display = "none";
+    delete npCanvas.dataset.ready;
+    delete npCanvas.dataset.src; // coming back to this song tries again
+    if (st.hero?.canvas === id) st.hero.canvas = null;
+    renderNp();
+  }
   function renderNp() {
     const it = S.Player.data?.item;
-    const lyr = st.npTab === "lyrics";
-    npCoverTab.querySelector(".sa-led").classList.toggle("on", !lyr);
+    const hasLyr = lyricsAvailable();
+    const tab = npShownTab();
+    const lyr = tab === "lyrics";
+    npLyrTab.style.display = hasLyr ? "" : "none";
+    npSynced.style.display = hasLyr ? "" : "none";
+    syncMlArt();
+    npCoverTab.querySelector(".sa-led").classList.toggle("on", tab === "cover");
     npLyrTab.querySelector(".sa-led").classList.toggle("on", lyr);
-    npCover.style.display = lyr ? "none" : "";
+    npDescTab.querySelector(".sa-led").classList.toggle("on", tab === "desc");
+    npDescTab.classList.toggle("off", !isEpisode());
+    npDescTab.dataset.tip = isEpisode() ? "The playing episode's description" : "Only for podcast episodes";
+    npCover.style.display = tab === "cover" ? "" : "none";
+    npMeta.style.display = tab === "desc" ? "none" : "";
     npLyr.style.display = lyr ? "" : "none";
+    npDesc.style.display = tab === "desc" ? "" : "none";
+    if (tab === "desc") renderNpDesc();
     const u = it?.metadata?.image_xlarge_url || it?.metadata?.image_large_url || it?.metadata?.image_url || it?.images?.[0]?.url;
-    npCover.style.backgroundImage = u ? `url("${img(u)}")` : "none";
+    npCover.dataset.cover = u ? img(u) : "";
+    syncCanvas();
     npMeta.replaceChildren(h("div", {}, it?.name || "Nothing playing"), h("div", {}, artistsOf(it)));
     const L = st.lyrics;
     const synced = L && L.uri === it?.uri && L.sync === "LINE_SYNCED";
     npSynced.classList.toggle("on", !!synced);
-    if (lyr && L && L.uri === it?.uri && npLyrUri !== L.uri + (L.loading ? "?" : "")) {
-      npLyrUri = L.uri + (L.loading ? "?" : "");
+    if (lyr && L && L.uri === it?.uri && npLyrUri !== L.uri + (L.loading ? "?" : L.failed ? "!" : "")) {
+      npLyrUri = L.uri + (L.loading ? "?" : L.failed ? "!" : "");
       if (L.loading) npLyr.replaceChildren(h("div", {}, "Loading lyrics\u2026"));
+      else if (L.failed) npLyr.replaceChildren(h("div", {}, "Couldn't load lyrics (offline?). ", h("a", { class: "sa-link", href: "#", onclick: (e) => { e.preventDefault(); loadLyrics().then(renderNp); } }, "Try again")));
       else if (!L.lines?.length) npLyr.replaceChildren(h("div", {}, "No lyrics for this track"));
       else npLyr.replaceChildren(...L.lines.map((l, i) => h("div", { "data-li": i, onclick: () => synced && S.Player.seek(+l.startTimeMs) }, l.words || "\u266A")));
     }
@@ -2034,23 +2570,57 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 
   // ------------------------------------------------------------------ visualizer window
   const hasWebGL2 = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
-  function setVzMode(m) {
+  // Music videos and video podcasts work like Spotify's "Switch to video" / "Switch to audio": the player
+  // lists the switch it offers in its state's signals, and sendSignal() makes it.
+  function videoState() {
+    const ps = P.PlayerAPI?.getState?.();
+    const sig = ps?.signals || [];
+    const blocked = (ps?.restrictions?.disallowSignals?.["switch-to-video"]?.reasons?.length || 0) > 0; // { reasons: [...] }
+    return { can: sig.includes("switch-to-video") && !blocked, on: sig.includes("switch-to-audio") };
+  }
+  async function sendSwitch(toVideo) {
+    st.vzPending = { video: toVideo, until: Date.now() + 10000 };
+    try {
+      await P.PlayerAPI.sendSignal(toVideo ? "switch-to-video" : "switch-to-audio");
+    } catch {
+      st.vzPending = null;
+      st.vzWant = null; // follow Spotify's actual state; a new click tries again
+      toast(toVideo ? "Couldn't switch to video" : "Couldn't switch to audio");
+    }
+  }
+  function setVzMode(m, fromSpotify) {
     if (m === "milkdrop" && (!hasWebGL2 || md.failed)) {
       toast(!hasWebGL2 ? "MILKDROP needs WebGL 2, which this computer's graphics don't offer" : md.failed);
       if (st.vzMode !== "milkdrop") return;
       m = "bars";
     }
+    if (m === "video") {
+      const vs = videoState();
+      if (!fromSpotify) {
+        if (!vs.can && !vs.on) return toast("No video for this track");
+        st.vzWant = true;
+        if (!vs.on && !st.vzPending) sendSwitch(true);
+      }
+    } else {
+      st.vzAudio = m;
+      store.set("vzMode", m);
+      if (!fromSpotify && st.vzMode === "video") {
+        st.vzWant = false;
+        if (videoState().on && !st.vzPending) sendSwitch(false);
+      }
+    }
     if (m !== "milkdrop") {
-      md.prevMode = m;
+      if (m !== "video") md.prevMode = m; // drawn while MILKDROP loads
       if (mdFull()) mdToggleFull(); // full screen belongs to MILKDROP: leaving it leaves full screen too
     }
     st.vzMode = m;
-    store.set("vzMode", m);
+    st.vzBgKey = null;
     vzBtns.forEach((b) => b.querySelector(".sa-led").classList.toggle("on", b.dataset.mode === m));
     const on = m === "milkdrop";
     mdShow();
     if (on) mdLoad();
     else mdOverlay(null);
+    syncVideo();
   }
   // MILKDROP's canvas replaces the previous mode only once it draws; until then that mode keeps drawing
   function mdShow() {
@@ -2339,19 +2909,87 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     map[k]();
     return true;
   }
+  // follow Spotify: video started or stopped elsewhere (its own button, another device, the next track)
+  function syncVideo() {
+    const vs = videoState();
+    const pend = st.vzPending;
+    if (pend && Date.now() < pend.until && pend.video !== vs.on) {
+      // still switching
+    } else {
+      st.vzPending = null;
+      // the user changed their mind while Spotify was switching: switch again now (only then; a request
+      // Spotify didn't carry out is not repeated)
+      const want = st.vzWant;
+      st.vzWant = null;
+      if (pend && want != null && want !== pend.video && want !== vs.on && (want ? vs.can : vs.on)) {
+        st.vzWant = want;
+        return sendSwitch(want);
+      }
+      if (pend && pend.video !== vs.on) toast(pend.video ? "Spotify didn't switch to video" : "Spotify didn't switch to audio");
+      if (vs.on && st.vzMode !== "video") setVzMode("video", true);
+      else if (!vs.on && st.vzMode === "video") setVzMode(st.vzAudio || "bars", true);
+    }
+    const vb = vzBtns.find((b) => b.dataset.mode === "video");
+    const avail = vs.can || vs.on;
+    if (vb.classList.contains("off") === avail) {
+      vb.classList.toggle("off", !avail);
+      vb.dataset.tip = avail ? "Switch to video (like Spotify's own button)" : "No music video for this track";
+    }
+    placeVideo(vs.on && st.vzMode === "video");
+  }
+  // Spotify plays video in a <video> inside .VideoPlayer__container, which it moves between its own views
+  // (the now-playing bar, Now Playing view, or #video-player-parking-surface off-screen). While VIDEO is on
+  // and the video plays on this computer, the container is moved into the Visualizer the same way, and put
+  // back where it was when VIDEO goes off.
+  let vidHome = null;
+  function placeVideo(on) {
+    const here = !P.ConnectAPI?.state?.activeDevice || P.ConnectAPI.state.activeDevice.isLocal;
+    const show = on && here && st.mode === "classic" && st.shown.vz && !st.shade.vz;
+    const c = document.querySelector(".VideoPlayer__container");
+    vzVideo.style.display = show ? "block" : "none";
+    if (show && c && c.parentElement !== vzVideo) {
+      vidHome = c.parentElement;
+      vzVideo.append(c);
+    } else if (!show && c && c.parentElement === vzVideo) {
+      const back = vidHome?.isConnected ? vidHome : document.getElementById("video-player-parking-surface");
+      if (back) back.append(c);
+      vidHome = null;
+    }
+  }
   const vzc = vzCanvas.getContext("2d");
   let vzBars = new Float32Array(64), vzPeaks = new Float32Array(64), vzFire = null;
+  // under the video (or instead of it, when the video plays on another device or is still starting)
+  function drawVideoBg(W2, H2) {
+    const d = P.ConnectAPI?.state?.activeDevice;
+    const remote = d && !d.isLocal;
+    const vs = videoState();
+    const msg = !vs.on ? "SWITCHING TO VIDEO\u2026" : remote ? "VIDEO IS PLAYING ON " + (d.name || "ANOTHER DEVICE").toUpperCase() : "";
+    const foot = remote && vs.on ? "VIDEO ON " + (d.name || "ANOTHER DEVICE").toUpperCase() : "MUSIC VIDEO  \u2014  BARS, MIRROR, SCOPE OR FIRE SWITCH TO AUDIO";
+    if (vzFoot.textContent !== foot) vzFoot.textContent = foot;
+    const key = msg + W2 + "x" + H2;
+    if (st.vzBgKey === key) return;
+    st.vzBgKey = key;
+    vzc.fillStyle = "#000";
+    vzc.fillRect(0, 0, W2, H2);
+    if (!msg) return;
+    vzc.fillStyle = "#3fbf3f";
+    vzc.font = "bold 12px 'Courier New', monospace";
+    vzc.textAlign = "center";
+    vzc.fillText(msg, W2 / 2, H2 / 2);
+    vzc.textAlign = "left";
+  }
   function drawVz() {
     if (!st.shown.vz || st.shade.vz) return;
     if (st.vzMode === "milkdrop" && md.viz) {
       const r0 = vzCanvas.getBoundingClientRect();
       return drawMilkdrop(Math.max(10, Math.round(r0.width)), Math.max(10, Math.round(r0.height)));
     }
-    const lbl = liveLabel();
-    if (vzFoot.textContent !== lbl) vzFoot.textContent = lbl;
     const r = vzCanvas.getBoundingClientRect();
     const W2 = Math.max(10, Math.round(r.width)), H2 = Math.max(10, Math.round(r.height));
     if (vzCanvas.width !== W2 || vzCanvas.height !== H2) { vzCanvas.width = W2; vzCanvas.height = H2; vzFire = null; }
+    if (st.vzMode === "video") return drawVideoBg(W2, H2);
+    const lbl = liveLabel();
+    if (vzFoot.textContent !== lbl) vzFoot.textContent = lbl;
     const playing = S.Player.isPlaying();
     const t = S.Player.getProgress() / 1000;
     const n = 48;
@@ -2426,6 +3064,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       if (st.mode !== "classic" || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target.closest?.("input, textarea, [contenteditable]")) return;
       const k = e.key.toLowerCase();
+      // a focused tab or button uses Space, Enter and ←/→ itself (this handler runs first: capture)
+      if (e.target.closest?.('[role="tab"], [role="button"]') && [" ", "enter", "arrowleft", "arrowright"].includes(k)) return;
       if (mdKey(e, k)) return;
       const map = {
         z: () => S.Player.back(),
@@ -2438,11 +3078,11 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         r: () => S.Player.toggleRepeat(),
         arrowleft: () => S.Player.seek(Math.max(0, S.Player.getProgress() - 5000)),
         arrowright: () => S.Player.seek(S.Player.getProgress() + 5000),
-        arrowup: () => S.Player.setVolume(clamp(S.Player.getVolume() + 0.05, 0, 1)),
-        arrowdown: () => S.Player.setVolume(clamp(S.Player.getVolume() - 0.05, 0, 1)),
+        arrowup: () => volStep(1),
+        arrowdown: () => volStep(-1),
         j: () => openML("search"),
         l: () => showWin("ml", !st.shown.ml),
-        escape: () => { if (menuEl) closeMenu(); else if (st.shown.cn) showWin("cn", false); },
+        escape: () => { if (menuEl) closeMenu(); else if (st.shown.ab) showWin("ab", false); else if (st.shown.cn) showWin("cn", false); },
       };
       if (map[k]) {
         e.preventDefault();
@@ -2458,10 +3098,19 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const uri = S.Player.data?.item?.uri;
     if (uri === st.lastTrackUri) return;
     st.lastTrackUri = uri;
+    // a switch to video or audio asked for on the previous item doesn't carry over: follow the new item's
+    // actual state now, without a "didn't switch" notice
+    if (st.vzPending || st.vzWant != null) {
+      st.vzPending = null;
+      st.vzWant = null;
+      syncVideo();
+    }
+    loadHero();
     loadAudio();
     if (md.viz) setTimeout(mdTitle, 600);
     updateArt();
-    if (st.lyricTicker || st.ml.view === "lyrics" || st.npTab === "lyrics") loadLyrics().then(renderNp);
+    loadLyrics().then(renderNp); // every song: Now Playing shows LYRICS only for songs that have them
+    if (st.npTab === "desc") loadEpisodeDesc().then(renderNp);
     renderNp();
     loadPlaylist().then(() => renderPlaylist(true));
     if (st.ml.special === "nowplaying") renderML();
@@ -2477,8 +3126,14 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   setInterval(() => {
     if (st.mode === "classic") loadPlaylist();
   }, 8000);
+  let vidT = 0;
   function frame(now) {
     liveTick(now);
+    if (now - vidT > 250) {
+      vidT = now;
+      syncVideo();
+      syncCanvas();
+    }
     if (st.mode === "classic") {
       drawVis();
       drawTicker(now);

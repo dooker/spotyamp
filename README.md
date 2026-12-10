@@ -260,6 +260,7 @@ Your preset, lock, order and display choices are remembered.
 | Show or hide a window, reset the layout | **O** button on the main window |
 | Play on another device (TV, speaker, phone) | Click the **Playing on** bar in the main window, then the device |
 | Real spectrum on / off | `spotyamp audio-on` / `spotyamp audio-off` ([details](#real-spectrum-analyser-optional-macos-144), [should you allow it?](#should-you-allow-it)) |
+| See which build you have, who made it, what changed | **O** button > **About SpotyAmp…** |
 | See what is installed | `spotyamp status` |
 
 ## Update SpotyAmp
@@ -271,6 +272,11 @@ cd ~/spotyamp && git pull && bin/spotyamp install
 By hand: copy the new `extension/spotyamp.js` and `extension/spotyamp-milkdrop.js` into Spicetify's Extensions
 folder again (register `spotyamp-milkdrop.js` once, as in [Install](#install) step 4) and run
 `spicetify apply`.
+
+**Which build do I have?** **O** button > **About SpotyAmp…**. SpotyAmp has no version numbers: a build is
+named after the date of the commit it was built from, plus the commit, e.g. `2026.12.10 (4b91c2d)`.
+`spotyamp install` and `spotyamp reload` write it (and the changelog) into the installed copy; a copy
+installed by hand says it is not stamped.
 
 ## After Spotify updates itself
 
@@ -365,6 +371,10 @@ SpotyAmp Audio installed, SpotyAmp also reads the live spectrum from `ws://127.0
    ```
    Quit Spotify and start it normally when you're done: the port lets local programs control Spotify.
    `window.SpotyAmp` gives access to SpotyAmp's state in the console.
+
+Every change starts from a GitHub issue. Its CHANGELOG line names the issue, e.g. `(#13)`, so a build's
+changes lead back to their tickets. Builds are dated, not numbered (see
+[Update SpotyAmp](#update-spotyamp)).
 
 Issues and pull requests are welcome. Keep it to original code and artwork: please don't add code,
 images or skins copied from other players.
