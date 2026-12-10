@@ -1491,7 +1491,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       const cover = img(gqlImage(a));
       return { title: a?.name || "", rows: (a?.tracksV2?.items || []).map((x) => ({ uri: x.track.uri, uid: x.uid, name: x.track.name, artist: artistsOf(x.track), album: a.name, ms: durMs(x.track.duration), img: cover })) };
     }
-    if (uri?.includes(":collection") || tp === "collection") {
+    // Liked Songs only: other collection contexts (Your Episodes, Liked Songs filtered by an artist) have
+    // other tracks, and are shown as the player's queue instead
+    if (/^spotify:(collection(:tracks)?|user:[^:]+:collection)$/.test(uri || "")) {
       const r = await P.LibraryAPI.getTracks({ limit: 5000, offset: 0 });
       return { title: "Liked Songs", rows: r.items.map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), album: t.album?.name || "", ms: durMs(t.duration), img: trackImg(t) })) };
     }
@@ -1599,6 +1601,14 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   async function plPlay(i) {
     const r = plRow(i);
     if (!r) return;
+    // the chosen song is playing (on another device the player can take a moment to say so)
+    const landed = async () => {
+      for (let k = 0; k < 12; k++) {
+        await new Promise((res) => setTimeout(res, 250));
+        if (S.Player.data?.item?.uri === r.uri) return true;
+      }
+      return false;
+    };
     try {
       // i comes from data-i, always a string: "12" for a row of the playlist, "q0" for a queued one
       if (st.pl.ctxRows && st.pl.ctxUri && !String(i).startsWith("q")) {
@@ -1606,12 +1616,16 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       } else if (P.PlayerAPI.skipTo && r.uid) {
         await P.PlayerAPI.skipTo({ uri: r.uri, uid: r.uid });
       } else {
-        await S.Player.playUri(r.uri);
+        return await S.Player.playUri(r.uri);
       }
+      // a list older than the playlist, or a row the player can't skip to (a song already played on a radio):
+      // play the song on its own rather than nothing or another song
+      if (!(await landed())) await S.Player.playUri(r.uri);
     } catch {
       await S.Player.playUri(r.uri);
     }
   }
+
   plList.addEventListener("contextmenu", (e) => {
     const i = rowIndex(e);
     if (i == null) return;
