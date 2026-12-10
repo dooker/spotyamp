@@ -1536,6 +1536,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     round: it.type === "artist",
     container: true,
   });
+  const STALE = new Error("stale"); // a newer loadML started while this one waited
   async function loadML() {
     renderTree();
     const v = st.ml.view;
@@ -1551,6 +1552,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     mlCrumb.textContent = st.ml.container ? label + "  ▸  " + st.ml.container.name : label;
     mlStatus.textContent = "LOADING…";
     const gen = (st.ml.gen = (st.ml.gen || 0) + 1); // a newer loadML makes this one's results stale
+    // every answer is checked before it is written: a slower, older answer must not replace a newer list
+    const fresh = (x) => { if (gen !== st.ml.gen) throw STALE; return x; };
     st.ml.rows = [];
     st.ml.special = null;
     st.ml.show = null;
@@ -1559,33 +1562,32 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (st.ml.container) mlList.replaceChildren(h("div", { class: "sa-msg" }, isShow ? "Loading episodes\u2026" : "Loading\u2026"));
     try {
       if (isShow) {
-        const r = await fetchShow(st.ml.container.uri);
-        if (gen !== st.ml.gen) return;
+        const r = fresh(await fetchShow(st.ml.container.uri));
         st.ml.show = r.show;
         st.ml.rows = r.rows;
         mlCrumb.textContent = label + "  ▸  " + r.show.name; // its picture is in the episode list's header
       } else if (st.ml.container) {
-        const r = await fetchTracks(st.ml.container.uri);
+        const r = fresh(await fetchTracks(st.ml.container.uri));
         if (r) {
           st.ml.rows = r.rows.map((t) => ({ ...t, c2: t.artist, c3: fmt(t.ms) }));
           mlCrumb.textContent = label + "  ▸  " + (r.title || st.ml.container.name);
         } else st.ml.special = "noopen";
       } else if (v === "home") {
-        const r = await loadHome(st.ml.homeFacet);
+        const r = fresh(await loadHome(st.ml.homeFacet));
         st.ml.rows = r.rows;
         if (r.greeting) mlCrumb.textContent = r.greeting;
       } else if (v === "recent") {
-        const r = await P.RecentlyPlayedAPI.getContexts();
+        const r = fresh(await P.RecentlyPlayedAPI.getContexts());
         st.ml.rows = (r || []).map(containerRow);
       } else if (["playlists", "albums", "artists", "shows"].includes(v)) {
         const want = { playlists: ["playlist", "folder"], albums: ["album", "pre-release-album"], artists: ["artist"], shows: ["show", "audiobook"] }[v];
-        st.ml.rows = (await library()).filter((i) => want.includes(i.type)).map(containerRow);
+        st.ml.rows = fresh(await library()).filter((i) => want.includes(i.type)).map(containerRow);
       } else if (v === "liked") {
-        const r = await fetchTracks("spotify:user:" + (P.username || "me") + ":collection");
+        const r = fresh(await fetchTracks("spotify:user:" + (P.username || "me") + ":collection"));
         st.ml.rows = r.rows.map((t) => ({ ...t, c2: t.artist, c3: fmt(t.ms) }));
         st.ml.likedContext = true;
       } else if (v === "search") {
-        if (st.ml.query) await runSearch(st.ml.query);
+        if (st.ml.query) await runSearch(st.ml.query, fresh);
         else st.ml.special = "searchhint";
       } else if (v === "lyrics") {
         st.ml.special = "lyrics";
@@ -1597,15 +1599,15 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         st.ml.special = "nowplaying";
       }
     } catch (err) {
-      if (gen !== st.ml.gen) return;
+      if (err === STALE || gen !== st.ml.gen) return;
       st.ml.special = "error";
       st.ml.error = String(err?.message || err);
     }
     if (gen !== st.ml.gen) return;
     renderML();
   }
-  async function runSearch(q) {
-    const r = await S.GraphQL.Request(S.GraphQL.Definitions.searchModalResults, { searchTerm: q, offset: 0, limit: 50, numberOfTopResults: 50, includeAudiobooks: true, includeAuthors: false, includePreReleases: true });
+  async function runSearch(q, fresh = (x) => x) {
+    const r = fresh(await S.GraphQL.Request(S.GraphQL.Definitions.searchModalResults, { searchTerm: q, offset: 0, limit: 50, numberOfTopResults: 50, includeAudiobooks: true, includeAuthors: false, includePreReleases: true }));
     const items = r.data?.searchV2?.topResultsV2?.itemsV2 || [];
     st.ml.rows = items
       .map((x) => x.item?.data)
