@@ -1779,10 +1779,14 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       st.wheelAcc = 0; // a mouse wheel notch: exactly one step
       return volStep(-Math.sign(d));
     }
-    st.wheelAcc = (st.wheelAcc || 0) + d; // trackpad: small movements add up to a step
-    if (Math.abs(st.wheelAcc) < 100) return;
-    st.wheelAcc = 0;
-    volStep(-Math.sign(d));
+    // trackpad: small movements add up, every 100 px is a step, and the rest carries over to the next one
+    // (a change of direction starts again)
+    if (Math.sign(st.wheelAcc || 0) === -Math.sign(d)) st.wheelAcc = 0;
+    st.wheelAcc = (st.wheelAcc || 0) + d;
+    const steps = Math.trunc(st.wheelAcc / 100);
+    if (!steps) return;
+    st.wheelAcc -= steps * 100;
+    volStep(-steps);
   }
   // like the Devices slider: no volume changes while a device reports none, or playback is moving
   function volLocked() {
