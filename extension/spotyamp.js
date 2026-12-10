@@ -251,6 +251,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-ab-roll .big{font:bold 16px/22px Arial;color:#fff}
 .sa-ab-roll .hd{font-weight:bold;color:var(--gold)}
 @keyframes sa-ab-roll{from{transform:translateY(190px)}to{transform:translateY(-100%)}}
+.sa-win[data-win=ab] .sa-fbtn:focus-visible{outline:1px dotted var(--gold);outline-offset:1px}
 .sa-ab a{color:var(--gold);text-decoration:underline;cursor:pointer}
 .sa-ab a:focus-visible{outline:1px dotted var(--gold);outline-offset:2px}
 .sa-ab-text{flex:1;min-height:0;overflow:auto;padding:10px 14px;font:12px/17px Arial;color:var(--g)}
@@ -574,12 +575,28 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   W.ab = h("div", { class: "sa-win sa-pwin", "data-win": "ab" });
   W.ab.append(titleBar("ABOUT SPOTYAMP", "ab", { shade: false }));
   const abTabs = [["about", "SPOTYAMP"], ["keys", "KEYS"], ["history", "VERSION HISTORY"]];
-  const abBtns = abTabs.map(([k, lab]) => h("div", { class: "sa-fbtn", "data-tab": k, onclick: () => abShow(k) }, h("span", {}, h("span", { class: "sa-led" }), lab)));
+  // keyboard: Tab reaches the selected tab, ←/→ move between tabs, Enter or Space selects (not play/pause)
+  const abKey = (e, act) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); act(); }
+  };
+  const abBtns = abTabs.map(([k, lab], i) =>
+    h("div", {
+      class: "sa-fbtn", "data-tab": k, role: "tab", tabindex: "-1", onclick: () => abShow(k),
+      onkeydown: (e) => {
+        abKey(e, () => abShow(k));
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault(); e.stopPropagation(); // not seek
+          const n = abTabs[(i + (e.key === "ArrowRight" ? 1 : abTabs.length - 1)) % abTabs.length][0];
+          abShow(n);
+          abBtns.find((b) => b.dataset.tab === n).focus();
+        }
+      },
+    }, h("span", {}, h("span", { class: "sa-led" }), lab)));
   const abPane = h("div", { class: "sa-ab" });
   W.ab.append(
-    h("div", { class: "sa-tabs" }, ...abBtns),
+    h("div", { class: "sa-tabs", role: "tablist", "aria-label": "About SpotyAmp" }, ...abBtns),
     h("div", { class: "sa-body" }, abPane),
-    h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd" }, "BUILD " + buildLabel()), h("div", { class: "sa-fbtn", onclick: () => showWin("ab", false) }, "OK"))
+    h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd" }, "BUILD " + buildLabel()), h("div", { class: "sa-fbtn", role: "button", tabindex: "0", onclick: () => showWin("ab", false), onkeydown: (e) => abKey(e, () => showWin("ab", false)) }, "OK"))
   );
   // the changelog as stamped at install, as headings and bullets (markdown links and marks dropped)
   function abHistory() {
@@ -600,7 +617,12 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     return out;
   }
   function abShow(tab) {
-    abBtns.forEach((b) => b.querySelector(".sa-led").classList.toggle("on", b.dataset.tab === tab));
+    abBtns.forEach((b) => {
+      const on = b.dataset.tab === tab;
+      b.querySelector(".sa-led").classList.toggle("on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+    });
     if (tab === "about") {
       const credits = [
         ["SPOTYAMP", "big"], ["build " + buildLabel()], [""],
@@ -2179,6 +2201,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       if (st.mode !== "classic" || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target.closest?.("input, textarea, [contenteditable]")) return;
       const k = e.key.toLowerCase();
+      // a focused tab or button uses Space, Enter and ←/→ itself (this handler runs first: capture)
+      if (e.target.closest?.('[role="tab"], [role="button"]') && [" ", "enter", "arrowleft", "arrowright"].includes(k)) return;
       const map = {
         z: () => S.Player.back(),
         x: () => S.Player.play(),
