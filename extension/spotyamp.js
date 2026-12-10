@@ -257,6 +257,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-ab-text .key b{display:inline-block;width:130px;color:#fff}
 .sa-ab-text .hd{color:var(--gold);font-weight:bold;margin:8px 0 2px}
 .sa-ab-text .li{padding-left:12px;text-indent:-12px}
+.sa-ab-text .li2{margin-left:14px}
+.sa-ab-text .sub{color:#fff;font-weight:bold;margin:6px 0 1px}
+.sa-ab-text .p{margin:2px 0 4px;color:#9ad89a}
 .sa-ab-text .li::before{content:"\u2022  "}
 .sa-cn{position:absolute;inset:0;background:#000;overflow:auto;box-shadow:inset 1px 1px 0 var(--bd),inset -1px -1px 0 #3a3a52;font:12px/16px Arial;color:var(--g)}
 .sa-cn::-webkit-scrollbar{width:calc(8px*var(--z));background:#16162a}
@@ -344,7 +347,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   function titleBar(name, id, { close = true, shade = true, min = false } = {}) {
     return h(
       "div",
-      { class: "sa-title", "data-drag": id, ondblclick: () => toggleShade(id) },
+      { class: "sa-title", "data-drag": id, ondblclick: shade ? () => toggleShade(id) : null },
       h("div", { class: "sa-logo" }),
       h("div", { class: "sa-stripes" }),
       h("div", { class: "sa-name" }, name),
@@ -580,15 +583,19 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   );
   // the changelog as stamped at install, as headings and bullets (markdown links and marks dropped)
   function abHistory() {
-    if (!BUILD?.changelog) return [h("p", {}, "The version history comes with SpotyAmp when it is installed with spotyamp install. It is also at "), link(REPO + "/blob/main/CHANGELOG.md", "CHANGELOG.md on GitHub"), "."];
+    if (!BUILD?.changelog) return [h("div", {}, "The version history comes with SpotyAmp when it is installed with spotyamp install. It is also at ", link(REPO + "/blob/main/CHANGELOG.md", "CHANGELOG.md on GitHub"), ".")];
     const out = [];
-    let li = null;
-    const plain = (t) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*|`/g, "");
+    let cur = null; // the bullet or paragraph that wrapped lines continue
+    const plain = (t) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*|`/g, "").replace(/\*([^*\s][^*]*)\*/g, "$1");
     for (const line of BUILD.changelog.split("\n")) {
-      if (/^# /.test(line)) continue;
-      if (/^## /.test(line)) { out.push(h("div", { class: "hd" }, plain(line.slice(3)))); li = null; }
-      else if (/^- /.test(line)) out.push((li = h("div", { class: "li" }, plain(line.slice(2)))));
-      else if (li && line.trim()) li.append(" " + plain(line.trim()));
+      let m;
+      if (!line.trim()) cur = null; // a blank line ends a bullet or paragraph
+      else if (/^# /.test(line)) cur = null;
+      else if ((m = line.match(/^(#{2,6}) +(.*)/))) { out.push(h("div", { class: m[1].length === 2 ? "hd" : "sub" }, plain(m[2]))); cur = null; }
+      else if ((m = line.match(/^( *)[-*] +(.*)/))) out.push((cur = h("div", { class: m[1].length >= 2 ? "li li2" : "li" }, plain(m[2]))));
+      else if (cur && /^\s/.test(line)) cur.append(" " + plain(line.trim()));
+      else if (cur && cur.classList.contains("p")) cur.append(" " + plain(line.trim()));
+      else out.push((cur = h("div", { class: "p" }, plain(line.trim()))));
     }
     return out;
   }
@@ -615,6 +622,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     } else abPane.replaceChildren(h("div", { class: "sa-ab-text" }, ...abHistory()));
   }
   function openAbout() {
+    const L = st.layout || (st.layout = defaultLayout());
+    if (!(L.ab?.w > 0 && L.ab?.h > 0)) L.ab = { ...defaultLayout().ab, ...(L.ab || {}), w: defaultLayout().ab.w, h: defaultLayout().ab.h };
+    if (st.shade.ab) { st.shade.ab = false; store.set("shade", st.shade); } // About has no window shade
     abShow("about");
     showWin("ab", true);
   }

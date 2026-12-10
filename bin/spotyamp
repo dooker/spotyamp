@@ -44,16 +44,20 @@ configure() {
 # SpotyAmp's About window.
 stamp() {
   local root="$HERE/.." date commit=""
-  if git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
-    date=$(git -C "$root" log -1 --format=%cd --date=format:%Y.%m.%d)
+  local top
+  top=$(git -C "$root" rev-parse --show-toplevel 2>/dev/null || true)
+  # only SpotyAmp's own clone counts (not, say, a dotfiles repo around an unzipped copy), with a commit
+  if [ -n "$top" ] && [ "$(cd "$top" && pwd -P)" = "$(cd "$root" && pwd -P)" ] &&
+     date=$(git -C "$root" log -1 --format=%cd --date=format:%Y.%m.%d 2>/dev/null) && [ -n "$date" ]; then
     commit=$(git -C "$root" rev-parse --short HEAD)
     [ -n "$(git -C "$root" status --porcelain -- extension CHANGELOG.md)" ] && commit="$commit+changes"
   else
     date=$(date +%Y.%m.%d)
   fi
-  # the changelog as one JavaScript string (backslashes, quotes and tabs escaped, lines joined with \n)
+  # the changelog as one JavaScript string: backslashes and quotes escaped (with sed, which does this the
+  # same way everywhere), tabs as spaces, lines joined with \n
   local log=""
-  [ -f "$root/CHANGELOG.md" ] && log=$(awk '{ gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); gsub(/\t/, "  "); gsub(/\r/, ""); printf "%s\\n", $0 }' "$root/CHANGELOG.md")
+  [ -f "$root/CHANGELOG.md" ] && log=$(sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' "$root/CHANGELOG.md" | tr -d '\r' | tr '\t' ' ' | awk '{ printf "%s\\n", $0 }')
   STAMP="  const BUILD = { date: \"$date\", commit: \"$commit\", changelog: \"$log\" };" \
     awk '/^  const BUILD = null;/ { print ENVIRON["STAMP"]; next } { print }' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 }
