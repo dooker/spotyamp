@@ -222,6 +222,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-fbtn.off{color:#7a7a86;cursor:default}
 .sa-fbtn.off .sa-led{opacity:.3}
 .sa-link{color:var(--gold);text-decoration:underline;cursor:pointer}
+.sa-link:focus-visible{outline:1px dotted var(--gold);outline-offset:2px}
 .sa-show{display:flex;gap:10px;padding:8px 6px;border-bottom:1px solid #222}
 .sa-show img{width:84px;height:84px;object-fit:cover;flex:none}
 .sa-show .i{min-width:0;flex:1}
@@ -1247,7 +1248,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (!a.length) return "";
     return img(a.reduce((b, x) => (Math.abs((x.width || 300) - want) < Math.abs((b.width || 300) - want) ? x : b)).url);
   };
-  const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+  // a release date is a calendar date (Spotify sends midnight UTC): show that date in every time zone
+  const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
   function episodeRow(e) {
     const ms = e.duration?.milliseconds || 0;
     const ps = e.playedState || {};
@@ -2153,7 +2155,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         else if (c.nodeName === "BR") p.append(h("br"));
         else if (c.nodeName === "A" && /^https?:/i.test(c.getAttribute("href") || "")) {
           const href = c.getAttribute("href");
-          p.append(h("span", { class: "sa-link", "data-tip": href, onclick: () => window.open(href, "_blank") }, c.textContent));
+          // a real link (keyboard, screen readers) that opens in the browser
+          p.append(h("a", { class: "sa-link", href, rel: "noopener noreferrer", "data-tip": href, onclick: (e) => { e.preventDefault(); window.open(href, "_blank"); } }, c.textContent));
         } else if (/^(P|DIV|UL|OL|LI|H\d)$/.test(c.nodeName)) { flush(); if (c.nodeName === "LI") p.append("• "); walk(c); flush(); }
         else walk(c);
       }
