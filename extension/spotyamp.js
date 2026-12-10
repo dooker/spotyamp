@@ -2040,7 +2040,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       if (st.vzMode !== "milkdrop") return;
       m = "bars";
     }
-    if (m !== "milkdrop") md.prevMode = m;
+    if (m !== "milkdrop") {
+      md.prevMode = m;
+      if (mdFull()) mdToggleFull(); // full screen belongs to MILKDROP: leaving it leaves full screen too
+    }
     st.vzMode = m;
     store.set("vzMode", m);
     vzBtns.forEach((b) => b.querySelector(".sa-led").classList.toggle("on", b.dataset.mode === m));
@@ -2199,7 +2202,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     mdPhase += 0.37;
     let sum = 0;
     for (let k = 0; k < 12; k++) sum += b[k];
-    const g = sum > 0 ? 0.9 / Math.max(1, sum * 0.5) : 0;
+    // fixed headroom (the bands are 0…1 each), so louder passages make a louder waveform and beats can cut
+    const g = sum > 0 ? 0.15 : 0;
     for (let i = 0; i < 1024; i++) {
       let l = 0, r = 0;
       for (let k = 0; k < 12; k++) {
@@ -2281,7 +2285,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       list.querySelector(".cur")?.scrollIntoView({ block: "center" });
     }
   }
-  const mdFull = () => document.fullscreenElement === mdCanvas.parentElement || W.vz.classList.contains("sa-md-full");
+  function mdFull() {
+    return document.fullscreenElement === mdCanvas.parentElement || W.vz.classList.contains("sa-md-full");
+  }
   function mdToggleFull() {
     const body = mdCanvas.parentElement;
     if (mdFull()) {
@@ -2410,7 +2416,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   addEventListener(
     "keydown",
     (e) => {
-      if (st.mode === "classic" && e.altKey && e.key === "Enter" && st.vzMode === "milkdrop" && md.viz) {
+      // Alt+Enter: MILKDROP full screen, only for a visible Visualizer that was clicked (or is full screen)
+      if (st.mode === "classic" && e.altKey && e.key === "Enter" && st.vzMode === "milkdrop" && md.viz && st.shown.vz && !st.shade.vz &&
+          (md.focus || mdFull()) && !e.target.closest?.("input, textarea, [contenteditable]")) {
         e.preventDefault();
         return mdToggleFull();
       }
