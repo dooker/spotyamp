@@ -1,4 +1,4 @@
-// SpotyAmp 0.1.0: a classic desktop-media-player interface for the Spotify desktop app (Spicetify extension).
+// SpotyAmp: a classic desktop-media-player interface for the Spotify desktop app (Spicetify extension).
 // https://github.com/dooker/spotyamp  ·  MIT License  ·  Copyright (c) 2026 Ingmar Ross
 //
 // Six windows drawn from scratch in CSS/canvas: main player, equalizer, playlist editor, media library,
@@ -12,6 +12,11 @@
     return;
   }
   const P = S.Platform;
+  // The build: { date, commit, changelog }, written into the installed copy by "spotyamp install" / "spotyamp
+  // reload" (date-based: the date of the commit it was built from). null in a copy installed by hand.
+  const BUILD = null;
+  const buildLabel = () => (BUILD ? BUILD.date + (BUILD.commit ? " (" + BUILD.commit + ")" : "") : "not stamped (installed by hand)");
+  const REPO = "https://github.com/dooker/spotyamp", AUTHOR = "dooker";
   const LS = "spotyamp:";
   const store = {
     get: (k, d) => {
@@ -60,7 +65,7 @@
     vis: store.get("vis", "spectrum"),
     remaining: store.get("remaining", false),
     lyricTicker: store.get("lyricTicker", false),
-    shown: { eq: true, pl: true, ml: true, np: true, vz: true, ...store.get("shown", {}), cn: false },
+    shown: { eq: true, pl: true, ml: true, np: true, vz: true, ...store.get("shown", {}), cn: false, ab: false },
     shade: store.get("shade", {}),
     layout: store.get("layout3", null),
     vzMode: store.get("vzMode", "bars") === "video" ? "bars" : store.get("vzMode", "bars"),
@@ -239,6 +244,31 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-cast.remote .dot{background:var(--g);box-shadow:0 0 2px var(--g);animation:sa-pulse 1.2s steps(2) infinite}
 @keyframes sa-pulse{50%{opacity:.25}}
 /* devices (Spotify Connect) window */
+.sa-win[data-win=ab] .sa-body{top:calc(29px*var(--z))}
+.sa-win[data-win=ab] .sa-foot .sa-flcd{flex:1}
+.sa-ab{position:absolute;inset:0;background:#000;overflow:hidden;box-shadow:inset 1px 1px 0 var(--bd),inset -1px -1px 0 #3a3a52;display:flex;flex-direction:column}
+.sa-ab-logo{display:flex;align-items:flex-end;justify-content:center;gap:10px;padding:14px 0 8px;background:linear-gradient(#0b0b16,#000)}
+.sa-ab-logo .bars{display:flex;align-items:flex-end;gap:3px;height:34px}
+.sa-ab-logo .bars i{width:6px;height:100%;background:linear-gradient(#f02818,#d0d818 45%,#10a010);transform-origin:bottom;animation:sa-ab-bar 1.6s ease-in-out infinite}
+@keyframes sa-ab-bar{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+.sa-ab-logo .word{font:bold 30px/30px Arial Black,Arial;letter-spacing:2px;background:linear-gradient(#fff6c0,#e8b830 55%,#8a5a10);-webkit-background-clip:text;color:transparent;filter:drop-shadow(2px 2px 0 #000) drop-shadow(0 0 6px rgba(232,184,48,.35))}
+.sa-ab-roll{flex:1;position:relative;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
+.sa-ab-roll .in{position:absolute;left:0;right:0;top:0;text-align:center;font:12px/17px Arial;color:var(--g);animation:sa-ab-roll 26s linear infinite}
+.sa-ab-roll:hover .in{animation-play-state:paused}
+.sa-ab-roll .big{font:bold 16px/22px Arial;color:#fff}
+.sa-ab-roll .hd{font-weight:bold;color:var(--gold)}
+@keyframes sa-ab-roll{from{transform:translateY(190px)}to{transform:translateY(-100%)}}
+.sa-win[data-win=ab] .sa-fbtn:focus-visible{outline:1px dotted var(--gold);outline-offset:1px}
+.sa-ab a{color:var(--gold);text-decoration:underline;cursor:pointer}
+.sa-ab a:focus-visible{outline:1px dotted var(--gold);outline-offset:2px}
+.sa-ab-text{flex:1;min-height:0;overflow:auto;padding:10px 14px;font:12px/17px Arial;color:var(--g)}
+.sa-ab-text .key b{display:inline-block;width:130px;color:#fff}
+.sa-ab-text .hd{color:var(--gold);font-weight:bold;margin:8px 0 2px}
+.sa-ab-text .li{padding-left:12px;text-indent:-12px}
+.sa-ab-text .li2{margin-left:14px}
+.sa-ab-text .sub{color:#fff;font-weight:bold;margin:6px 0 1px}
+.sa-ab-text .p{margin:2px 0 4px;color:#9ad89a}
+.sa-ab-text .li::before{content:"\u2022  "}
 .sa-cn{position:absolute;inset:0;background:#000;overflow:auto;box-shadow:inset 1px 1px 0 var(--bd),inset -1px -1px 0 #3a3a52;font:12px/16px Arial;color:var(--g)}
 .sa-cn::-webkit-scrollbar{width:calc(8px*var(--z));background:#16162a}
 .sa-cn::-webkit-scrollbar-thumb{background:linear-gradient(90deg,var(--btn1),var(--btn2));box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #3c3c48}
@@ -327,7 +357,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   function titleBar(name, id, { close = true, shade = true, min = false } = {}) {
     return h(
       "div",
-      { class: "sa-title", "data-drag": id, ondblclick: () => toggleShade(id) },
+      { class: "sa-title", "data-drag": id, ondblclick: shade ? () => toggleShade(id) : null },
       h("div", { class: "sa-logo" }),
       h("div", { class: "sa-stripes" }),
       h("div", { class: "sa-name" }, name),
@@ -407,7 +437,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   );
   const shufBtn = box(162, 90, 45, 15, "sa-btn", { "data-tip": "Shuffle (S)", onclick: () => S.Player.toggleShuffle() }, h("span", {}, h("span", { class: "sa-led" }), "SHUFFLE"));
   const repBtn = box(209, 90, 30, 15, "sa-btn", { "data-tip": "Repeat (R): off / all / one", onclick: () => S.Player.toggleRepeat() }, h("span", {}, h("span", { class: "sa-led" }), h("span", { class: "rep" }, "REP")));
-  const emblem = box(248, 90, 17, 15, "sa-btn", { "data-tip": "About SpotyAmp", onclick: (e) => mainMenu(e) }, h("div", { class: "sa-logo", style: { filter: "brightness(.5)" } }));
+  const emblem = box(248, 90, 17, 15, "sa-btn", { "data-tip": "Menu: windows, options and About SpotyAmp", onclick: (e) => mainMenu(e) }, h("div", { class: "sa-logo", style: { filter: "brightness(.5)" } }));
   mskin.append(shufBtn, repBtn, emblem);
 
   // ---------- equalizer window ----------
@@ -554,7 +584,88 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     h("div", { class: "sa-grip", "data-resize": "cn" })
   );
 
-  root.append(W.main, W.eq, W.pl, W.ml, W.np, W.vz, W.cn);
+  // ---------- About window: the build, who made it, keys and the version history ----------
+  const link = (href, text) => h("a", { class: "sa-link", href, onclick: (e) => { e.preventDefault(); window.open(href, "_blank"); } }, text);
+  W.ab = h("div", { class: "sa-win sa-pwin", "data-win": "ab" });
+  W.ab.append(titleBar("ABOUT SPOTYAMP", "ab", { shade: false }));
+  const abTabs = [["about", "SPOTYAMP"], ["keys", "KEYS"], ["history", "VERSION HISTORY"]];
+  // keyboard: Tab reaches the selected tab, ←/→ move between tabs, Enter or Space selects (not play/pause)
+  const abKey = (e, act) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); act(); }
+  };
+  const abBtns = abTabs.map(([k, lab], i) =>
+    h("div", {
+      class: "sa-fbtn", "data-tab": k, role: "tab", tabindex: "-1", onclick: () => abShow(k),
+      onkeydown: (e) => {
+        abKey(e, () => abShow(k));
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault(); e.stopPropagation(); // not seek
+          const n = abTabs[(i + (e.key === "ArrowRight" ? 1 : abTabs.length - 1)) % abTabs.length][0];
+          abShow(n);
+          abBtns.find((b) => b.dataset.tab === n).focus();
+        }
+      },
+    }, h("span", {}, h("span", { class: "sa-led" }), lab)));
+  const abPane = h("div", { class: "sa-ab" });
+  W.ab.append(
+    h("div", { class: "sa-tabs", role: "tablist", "aria-label": "About SpotyAmp" }, ...abBtns),
+    h("div", { class: "sa-body" }, abPane),
+    h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd" }, "BUILD " + buildLabel()), h("div", { class: "sa-fbtn", role: "button", tabindex: "0", onclick: () => showWin("ab", false), onkeydown: (e) => abKey(e, () => showWin("ab", false)) }, "OK"))
+  );
+  // the changelog as stamped at install, as headings and bullets (markdown links and marks dropped)
+  function abHistory() {
+    if (!BUILD?.changelog) return [h("div", {}, "The version history comes with SpotyAmp when it is installed with spotyamp install. It is also at ", link(REPO + "/blob/main/CHANGELOG.md", "CHANGELOG.md on GitHub"), ".")];
+    const out = [];
+    let cur = null; // the bullet or paragraph that wrapped lines continue
+    const plain = (t) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*|`/g, "").replace(/\*([^*\s][^*]*)\*/g, "$1");
+    for (const line of BUILD.changelog.split("\n")) {
+      let m;
+      if (!line.trim()) cur = null; // a blank line ends a bullet or paragraph
+      else if (/^# /.test(line)) cur = null;
+      else if ((m = line.match(/^(#{2,6}) +(.*)/))) { out.push(h("div", { class: m[1].length === 2 ? "hd" : "sub" }, plain(m[2]))); cur = null; }
+      else if ((m = line.match(/^( *)[-*] +(.*)/))) out.push((cur = h("div", { class: m[1].length >= 2 ? "li li2" : "li" }, plain(m[2]))));
+      else if (cur && /^\s/.test(line)) cur.append(" " + plain(line.trim()));
+      else if (cur && cur.classList.contains("p")) cur.append(" " + plain(line.trim()));
+      else out.push((cur = h("div", { class: "p" }, plain(line.trim()))));
+    }
+    return out;
+  }
+  function abShow(tab) {
+    abBtns.forEach((b) => {
+      const on = b.dataset.tab === tab;
+      b.querySelector(".sa-led").classList.toggle("on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+    });
+    if (tab === "about") {
+      const credits = [
+        ["SPOTYAMP", "big"], ["build " + buildLabel()], [""],
+        ["A classic desktop player interface"], ["for the Spotify desktop app"], [""],
+        ["MADE BY", "hd"], [link("https://github.com/" + AUTHOR, AUTHOR)], [link(REPO, REPO.replace("https://", ""))], [""],
+        ["RUNS ON", "hd"], ["the Spotify desktop app"], ["through Spicetify"], [""],
+        ["SOUND", "hd"], ["Spotify's audio analysis,"], ["or live from SpotyAmp Audio"], [""],
+        ["BUGS AND IDEAS", "hd"], [link(REPO + "/issues", "github.com/" + AUTHOR + "/spotyamp/issues")], [""],
+        ["Spotify is a trademark of Spotify AB."], ["SpotyAmp is not made or endorsed by Spotify."], [""],
+        ["Thanks for listening!", "hd"],
+      ];
+      abPane.replaceChildren(
+        h("div", { class: "sa-ab-logo" }, h("div", { class: "bars" }, ...Array.from({ length: 7 }, (_, i) => h("i", { style: { animationDelay: -i * 0.23 + "s" } }))), h("div", { class: "word" }, "SPOTYAMP")),
+        h("div", { class: "sa-ab-roll", "data-tip": "Hover to pause" }, h("div", { class: "in" }, ...credits.map(([t, c]) => h("div", { class: c || "" }, t || "\u00a0"))))
+      );
+    } else if (tab === "keys") {
+      const keys = [["Ctrl+Alt+W", "SpotyAmp \u2194 normal Spotify"], ["Z / X / C / V / B", "previous / play / pause / stop / next"], ["Space", "play / pause"], ["\u2190 / \u2192", "seek 5 s"], ["\u2191 / \u2193", "volume"], ["S / R", "shuffle / repeat"], ["J", "search"], ["L", "media library"], ["Esc", "close a menu or this window"]];
+      abPane.replaceChildren(h("div", { class: "sa-ab-text" }, ...keys.map(([k, d]) => h("div", { class: "key" }, h("b", {}, k), d))));
+    } else abPane.replaceChildren(h("div", { class: "sa-ab-text" }, ...abHistory()));
+  }
+  function openAbout() {
+    const L = st.layout || (st.layout = defaultLayout());
+    if (!(L.ab?.w > 0 && L.ab?.h > 0)) L.ab = { ...defaultLayout().ab, ...(L.ab || {}), w: defaultLayout().ab.w, h: defaultLayout().ab.h };
+    if (st.shade.ab) { st.shade.ab = false; store.set("shade", st.shade); } // About has no window shade
+    abShow("about");
+    showWin("ab", true);
+  }
+
+  root.append(W.main, W.eq, W.pl, W.ml, W.np, W.vz, W.cn, W.ab);
 
   // ------------------------------------------------------------------ layout, drag, resize
   const ZW = () => 275 * st.zoom;
@@ -576,12 +687,13 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       np: { x: rx, y: y + total - bh, w: npw, h: bh },
       vz: { x: rx + npw, y: y + total - bh, w: rw - npw, h: bh },
       cn: { x: x + 110 * z, y: y + 59 * z, w: 340, h: 340 },
+      ab: { x: Math.max(8, Math.round(innerWidth / 2 - 210)), y: 110, w: 420, h: 340 },
     };
   }
   function applyLayout() {
     root.style.setProperty("--z", st.zoom);
     const L = st.layout || (st.layout = defaultLayout());
-    for (const id of ["main", "eq", "pl", "ml", "np", "vz", "cn"]) {
+    for (const id of ["main", "eq", "pl", "ml", "np", "vz", "cn", "ab"]) {
       const w = W[id];
       const p = L[id] || defaultLayout()[id];
       const shaded = !!st.shade[id];
@@ -628,7 +740,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     applyLayout();
   }
   function rects(except) {
-    return ["main", "eq", "pl", "ml", "np", "vz", "cn"]
+    return ["main", "eq", "pl", "ml", "np", "vz", "cn", "ab"]
       .filter((id) => id !== except && !W[id].classList.contains("sa-off"))
       .map((id) => W[id].getBoundingClientRect());
   }
@@ -760,6 +872,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       { label: "Devices (Spotify Connect)", checked: st.shown.cn, fn: () => toggleCn() },
       { label: "Lyrics", fn: () => openML("lyrics") },
       { label: "Reset window layout", fn: () => { st.layout = defaultLayout(); st.shade = {}; store.set("shade", {}); saveLayout(); applyLayout(); } },
+      "-",
+      { label: "About SpotyAmp\u2026\tbuild " + (BUILD ? BUILD.date : "?"), fn: () => openAbout() },
       "-",
       { label: "Keyboard: Z prev  X play  C pause  V stop  B next", disabled: true },
       { label: "←/→ seek  ↑/↓ volume  J search  L library", disabled: true },
@@ -2363,6 +2477,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       if (st.mode !== "classic" || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target.closest?.("input, textarea, [contenteditable]")) return;
       const k = e.key.toLowerCase();
+      // a focused tab or button uses Space, Enter and ←/→ itself (this handler runs first: capture)
+      if (e.target.closest?.('[role="tab"], [role="button"]') && [" ", "enter", "arrowleft", "arrowright"].includes(k)) return;
       const map = {
         z: () => S.Player.back(),
         x: () => S.Player.play(),
@@ -2378,7 +2494,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         arrowdown: () => volStep(-1),
         j: () => openML("search"),
         l: () => showWin("ml", !st.shown.ml),
-        escape: () => { if (menuEl) closeMenu(); else if (st.shown.cn) showWin("cn", false); },
+        escape: () => { if (menuEl) closeMenu(); else if (st.shown.ab) showWin("ab", false); else if (st.shown.cn) showWin("cn", false); },
       };
       if (map[k]) {
         e.preventDefault();
