@@ -266,6 +266,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-list.th .sa-row{height:34px;align-items:center}
 .sa-row img.th{width:28px;height:28px;flex:none;object-fit:cover;background:#111;box-shadow:0 0 0 1px #222}
 .sa-row img.th.round{border-radius:50%}
+.sa-row .pth{width:14px;height:14px;flex:none;align-self:center;object-fit:cover;background:#0c160c;margin-right:-3px}
+.sa-row .pth.sp{background:none}
 .sa-row .th-ph{width:28px;height:28px;flex:none;background:#0c160c;box-shadow:0 0 0 1px #222}
 .sa-row.hdr.home{height:26px;align-items:flex-end;padding-bottom:3px;font-size:11px;border-top:none}
 .sa-ml-bar .sa-fbtn.on{background:linear-gradient(var(--btn2),var(--btn1));box-shadow:inset 1px 1px 0 #3c3c48,inset -1px -1px 0 #fff,0 0 0 1px #000}
@@ -1218,27 +1220,34 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (t.artists?.items) return t.artists.items.map((a) => a.profile?.name).join(", ");
     return t.metadata?.artist_name || "";
   }
+  // a song's album cover for list thumbnails: the small size when the data has labelled sizes
+  function trackImg(t) {
+    const im = t?.album?.images || t?.images || [];
+    const pick = im.find((x) => x.label === "small") || im[0];
+    return img(pick?.url || gqlImage(t) || t?.metadata?.image_small_url || t?.metadata?.image_url || "");
+  }
   async function fetchTracks(uri) {
     const tp = typeOf(uri);
     if (tp === "playlist") {
       const r = await P.PlaylistAPI.getContents(uri, { limit: 2000 });
-      return { title: r.name || "", rows: r.items.map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), album: t.album?.name || "", ms: durMs(t.duration) })) };
+      return { title: r.name || "", rows: r.items.map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), album: t.album?.name || "", ms: durMs(t.duration), img: trackImg(t) })) };
     }
     if (tp === "album") {
       const r = await S.GraphQL.Request(S.GraphQL.Definitions.getAlbum, { uri, locale: "", offset: 0, limit: 300 });
       const a = r.data?.albumUnion;
-      return { title: a?.name || "", rows: (a?.tracksV2?.items || []).map((x) => ({ uri: x.track.uri, uid: x.uid, name: x.track.name, artist: artistsOf(x.track), album: a.name, ms: durMs(x.track.duration) })) };
+      const cover = img(gqlImage(a));
+      return { title: a?.name || "", rows: (a?.tracksV2?.items || []).map((x) => ({ uri: x.track.uri, uid: x.uid, name: x.track.name, artist: artistsOf(x.track), album: a.name, ms: durMs(x.track.duration), img: cover })) };
     }
     if (uri?.includes(":collection") || tp === "collection") {
       const r = await P.LibraryAPI.getTracks({ limit: 5000, offset: 0 });
-      return { title: "Liked Songs", rows: r.items.map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), album: t.album?.name || "", ms: durMs(t.duration) })) };
+      return { title: "Liked Songs", rows: r.items.map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), album: t.album?.name || "", ms: durMs(t.duration), img: trackImg(t) })) };
     }
     if (tp === "artist") {
       try {
         const r = await S.GraphQL.Request(S.GraphQL.Definitions.queryArtistOverview, { uri, locale: "", includePrerelease: true });
         const a = r.data?.artistUnion;
         const top = a?.discography?.topTracks?.items || [];
-        if (top.length) return { title: a.profile?.name + " — popular", rows: top.map((x) => ({ uri: x.track.uri, uid: x.uid, name: x.track.name, artist: artistsOf(x.track), album: x.track.albumOfTrack?.name || "", ms: durMs(x.track.duration) })) };
+        if (top.length) return { title: a.profile?.name + " — popular", rows: top.map((x) => ({ uri: x.track.uri, uid: x.uid, name: x.track.name, artist: artistsOf(x.track), album: x.track.albumOfTrack?.name || "", ms: durMs(x.track.duration), img: trackImg(x.track) })) };
       } catch {}
     }
     return null;
@@ -1250,7 +1259,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     try {
       q = await P.PlayerAPI.getQueue();
     } catch {}
-    const queued = (q?.queued || []).map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), ms: durMs(t.duration), queued: true }));
+    const queued = (q?.queued || []).map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), ms: durMs(t.duration), queued: true, img: trackImg(t) }));
     if (force || ctx !== st.pl.ctxUri) {
       st.pl.ctxUri = ctx;
       st.pl.ctxRows = null;
@@ -1267,9 +1276,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     let rows = st.pl.ctxRows;
     if (!rows) {
       // no browsable context (radio, artist mix, podcast...): show what the player will play
-      const prev = (d.previousItems || []).slice(-5).map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), ms: durMs(t.duration), dim: true }));
-      const cur = d.item ? [{ uri: d.item.uri, uid: d.item.uid, name: d.item.name, artist: artistsOf(d.item), ms: S.Player.getDuration() }] : [];
-      const next = (q?.nextUp || []).map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), ms: durMs(t.duration) }));
+      const prev = (d.previousItems || []).slice(-5).map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), ms: durMs(t.duration), dim: true, img: trackImg(t) }));
+      const cur = d.item ? [{ uri: d.item.uri, uid: d.item.uid, name: d.item.name, artist: artistsOf(d.item), ms: S.Player.getDuration(), img: trackImg(d.item) }] : [];
+      const next = (q?.nextUp || []).map((t) => ({ uri: t.uri, uid: t.uid, name: t.name, artist: artistsOf(t), ms: durMs(t.duration), img: trackImg(t) }));
       rows = [...prev, ...cur, ...next];
       st.pl.fromQueue = true;
     } else st.pl.fromQueue = false;
@@ -1286,6 +1295,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       const row = h(
         "div",
         { class: `sa-row ${cls || ""} ${isCur ? "cur" : ""} ${st.pl.sel.has(i) ? "sel" : ""}`, "data-i": i },
+        r.img ? h("img", { class: "pth", src: r.img, loading: "lazy", alt: "", draggable: "false" }) : h("div", { class: "pth" }),
         h("span", { class: "t" }, `${n}. ${r.artist ? r.artist + " - " : ""}${r.name}`),
         h("span", { class: "d" }, r.ms ? fmt(r.ms) : "")
       );
@@ -1293,9 +1303,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       return row;
     };
     if (st.pl.queued.length) {
-      frag.append(h("div", { class: "sa-row hdr" }, h("span", { class: "t" }, "Queued next"), h("span", { class: "d" }, "")));
+      frag.append(h("div", { class: "sa-row hdr" }, h("div", { class: "pth sp" }), h("span", { class: "t" }, "Queued next"), h("span", { class: "d" }, "")));
       st.pl.queued.forEach((r, k) => frag.append(mk(r, "q" + k, "Q" + (k + 1), "q")));
-      frag.append(h("div", { class: "sa-row hdr" }, h("span", { class: "t" }, st.pl.fromQueue ? "Up next" : st.pl.title || "Now playing"), h("span", { class: "d" }, "")));
+      frag.append(h("div", { class: "sa-row hdr" }, h("div", { class: "pth sp" }), h("span", { class: "t" }, st.pl.fromQueue ? "Up next" : st.pl.title || "Now playing"), h("span", { class: "d" }, "")));
     }
     st.pl.rows.forEach((r, i) => frag.append(mk(r, i, i + 1, r.dim ? "dim" : "")));
     plList.replaceChildren(frag);
@@ -1680,7 +1690,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const frag = document.createDocumentFragment();
     frag.append(h("div", { class: "sa-cols" }, h("span", { class: "t" }, tracksView ? "Title" : "Name"), h("span", { class: "c2" }, tracksView ? "Artist" : "By"), h("span", { class: "c3" }, tracksView ? "Time" : "Type")));
     const curUri = S.Player.data?.item?.uri;
-    const thumbs = !tracksView && st.ml.rows.some((r) => r.img);
+    const thumbs = tracksView || st.ml.rows.some((r) => r.img); // song lists always: a placeholder if a song has no cover
     mlList.classList.toggle("th", thumbs);
     st.ml.rows.forEach((r, i) => {
       if (r.hdr) return frag.append(h("div", { class: "sa-row hdr home" }, esc(r.name)));
@@ -1688,7 +1698,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         h(
           "div",
           { class: `sa-row ${st.ml.sel.has(i) ? "sel" : ""} ${r.uri === curUri || r.uri === S.Player.data?.context?.uri ? "cur" : ""}`, "data-i": i },
-          thumbs ? (r.img ? h("img", { class: "th" + (r.round ? " round" : ""), src: r.img, loading: "lazy", alt: "" }) : h("div", { class: "th-ph" })) : null,
+          thumbs ? (r.img ? h("img", { class: "th" + (r.round ? " round" : ""), src: r.img, loading: "lazy", alt: "", draggable: "false" }) : h("div", { class: "th-ph" })) : null,
           h("span", { class: "t" }, (r.container && !thumbs ? "▸ " : "") + esc(r.name)),
           h("span", { class: "c2" }, esc(r.c2)),
           h("span", { class: "c3" }, esc(r.c3))
