@@ -267,6 +267,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-row img.th{width:28px;height:28px;flex:none;object-fit:cover;background:#111;box-shadow:0 0 0 1px #222}
 .sa-row img.th.round{border-radius:50%}
 .sa-row .pth{width:14px;height:14px;flex:none;align-self:center;object-fit:cover;background:#0c160c;margin-right:-3px}
+.sa-row .pth.sp{background:none}
 .sa-row .th-ph{width:28px;height:28px;flex:none;background:#0c160c;box-shadow:0 0 0 1px #222}
 .sa-row.hdr.home{height:26px;align-items:flex-end;padding-bottom:3px;font-size:11px;border-top:none}
 .sa-ml-bar .sa-fbtn.on{background:linear-gradient(var(--btn2),var(--btn1));box-shadow:inset 1px 1px 0 #3c3c48,inset -1px -1px 0 #fff,0 0 0 1px #000}
@@ -1294,7 +1295,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       const row = h(
         "div",
         { class: `sa-row ${cls || ""} ${isCur ? "cur" : ""} ${st.pl.sel.has(i) ? "sel" : ""}`, "data-i": i },
-        r.img ? h("img", { class: "pth", src: r.img, loading: "lazy", alt: "" }) : h("div", { class: "pth" }),
+        r.img ? h("img", { class: "pth", src: r.img, loading: "lazy", alt: "", draggable: "false" }) : h("div", { class: "pth" }),
         h("span", { class: "t" }, `${n}. ${r.artist ? r.artist + " - " : ""}${r.name}`),
         h("span", { class: "d" }, r.ms ? fmt(r.ms) : "")
       );
@@ -1302,9 +1303,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       return row;
     };
     if (st.pl.queued.length) {
-      frag.append(h("div", { class: "sa-row hdr" }, h("span", { class: "t" }, "Queued next"), h("span", { class: "d" }, "")));
+      frag.append(h("div", { class: "sa-row hdr" }, h("div", { class: "pth sp" }), h("span", { class: "t" }, "Queued next"), h("span", { class: "d" }, "")));
       st.pl.queued.forEach((r, k) => frag.append(mk(r, "q" + k, "Q" + (k + 1), "q")));
-      frag.append(h("div", { class: "sa-row hdr" }, h("span", { class: "t" }, st.pl.fromQueue ? "Up next" : st.pl.title || "Now playing"), h("span", { class: "d" }, "")));
+      frag.append(h("div", { class: "sa-row hdr" }, h("div", { class: "pth sp" }), h("span", { class: "t" }, st.pl.fromQueue ? "Up next" : st.pl.title || "Now playing"), h("span", { class: "d" }, "")));
     }
     st.pl.rows.forEach((r, i) => frag.append(mk(r, i, i + 1, r.dim ? "dim" : "")));
     plList.replaceChildren(frag);
@@ -1689,7 +1690,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const frag = document.createDocumentFragment();
     frag.append(h("div", { class: "sa-cols" }, h("span", { class: "t" }, tracksView ? "Title" : "Name"), h("span", { class: "c2" }, tracksView ? "Artist" : "By"), h("span", { class: "c3" }, tracksView ? "Time" : "Type")));
     const curUri = S.Player.data?.item?.uri;
-    const thumbs = st.ml.rows.some((r) => r.img); // song lists too: every song shows its album cover
+    const thumbs = tracksView || st.ml.rows.some((r) => r.img); // song lists always: a placeholder if a song has no cover
     mlList.classList.toggle("th", thumbs);
     st.ml.rows.forEach((r, i) => {
       if (r.hdr) return frag.append(h("div", { class: "sa-row hdr home" }, esc(r.name)));
@@ -1697,7 +1698,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         h(
           "div",
           { class: `sa-row ${st.ml.sel.has(i) ? "sel" : ""} ${r.uri === curUri || r.uri === S.Player.data?.context?.uri ? "cur" : ""}`, "data-i": i },
-          thumbs ? (r.img ? h("img", { class: "th" + (r.round ? " round" : ""), src: r.img, loading: "lazy", alt: "" }) : h("div", { class: "th-ph" })) : null,
+          thumbs ? (r.img ? h("img", { class: "th" + (r.round ? " round" : ""), src: r.img, loading: "lazy", alt: "", draggable: "false" }) : h("div", { class: "th-ph" })) : null,
           h("span", { class: "t" }, (r.container && !thumbs ? "▸ " : "") + esc(r.name)),
           h("span", { class: "c2" }, esc(r.c2)),
           h("span", { class: "c3" }, esc(r.c3))
