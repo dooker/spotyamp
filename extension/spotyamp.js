@@ -352,7 +352,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 /* playlist editor covers: the Media Library's size */
 .sa-list.pl .sa-row{height:34px;align-items:center}
 .sa-list.pl .sa-row.hdr{height:26px;align-items:flex-end;padding-bottom:3px}
-.sa-row .pth{width:28px;height:28px;flex:none;object-fit:cover;background:#0c160c;box-shadow:0 0 0 1px #222}
+.sa-row .pth{width:28px;height:28px;flex:none;align-self:center;object-fit:cover;background:#0c160c;box-shadow:0 0 0 1px #222}
 .sa-row .pth.sp{height:1px;background:none;box-shadow:none}
 .sa-row .th-ph{width:28px;height:28px;flex:none;background:#0c160c;box-shadow:0 0 0 1px #222}
 .sa-row.hdr.home{height:26px;align-items:flex-end;padding-bottom:3px;font-size:11px;border-top:none}
