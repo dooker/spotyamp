@@ -459,7 +459,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   W.ml = h("div", { class: "sa-win sa-pwin", "data-win": "ml" });
   W.ml.append(titleBar("MEDIA LIBRARY", "ml"));
   const mlTree = h("div", { class: "sa-ml-tree" });
-  const mlArt = h("div", { class: "sa-ml-art", "data-tip": "Now playing: click for track info", onclick: () => (mlArt.dataset.preview ? updateArt() : openML("nowplaying")) });
+  const mlArt = h("div", { class: "sa-ml-art", "data-tip": "Now playing: click for track info", onclick: () => openML("nowplaying") });
   const mlSearch = h("input", { type: "text", placeholder: "Search Spotify…", spellcheck: "false" });
   const mlCrumb = h("div", { class: "crumb" }, "");
   const mlBack = h("div", { class: "sa-fbtn", "data-tip": "Back", onclick: () => mlGoBack() }, "◀ BACK");
@@ -600,8 +600,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     eqBtn.querySelector(".sa-led").classList.toggle("on", !!st.shown.eq);
     plBtn.querySelector(".sa-led").classList.toggle("on", !!st.shown.pl);
   }
-  // Media Library picture: the playing track's cover is hidden while Now Playing already shows it (cover art
-  // tab); shown with lyrics, without Now Playing, and always for a selected playlist / album / artist
+  // Media Library picture: always the playing item's cover, whatever Now Playing shows (Canvas, the artist,
+  // lyrics) and whatever is selected in the list (the rows have their own pictures)
   function syncMlArt() {
     W.ml.classList.remove("sa-noart"); // the picture panel always shows (Now Playing shows Canvas or the artist instead)
   }
@@ -1923,14 +1923,6 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       st.ml.anchor = i;
     }
     mlList.querySelectorAll(".sa-row[data-i]").forEach((r) => r.classList.toggle("sel", st.ml.sel.has(+r.dataset.i)));
-    // show the selected playlist / album / artist in the picture panel
-    const picked = st.ml.rows[i];
-    if (picked?.img && picked.container) {
-      mlArt.style.backgroundImage = `url("${picked.img}")`;
-      mlArt.dataset.tip = picked.name + " (click: back to the playing track)";
-      mlArt.dataset.preview = "1";
-      syncMlArt();
-    }
   });
   mlList.addEventListener("dblclick", (e) => {
     const row = e.target.closest(".sa-row[data-i]");
@@ -1954,8 +1946,6 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   });
 
   function updateArt() {
-    mlArt.dataset.preview = "";
-    mlArt.dataset.tip = "Now playing: click for track info";
     const it = S.Player.data?.item;
     const u = it?.metadata?.image_large_url || it?.metadata?.image_url || it?.images?.[0]?.url;
     mlArt.style.backgroundImage = u ? `url("${img(u)}")` : "none";
