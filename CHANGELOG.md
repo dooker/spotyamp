@@ -6,6 +6,7 @@ Builds are named by date and commit (see About SpotyAmp in the O menu); each lin
 
 - **About SpotyAmp** in the O menu: the build, who made it with links to GitHub, the keys, and this
   version history, with scrolling credits. `spotyamp install` / `reload` stamp the build. (#13)
+- The O menu no longer lists the keyboard keys; they are on About SpotyAmp's Keys tab. (#21)
 - The playlist editor's covers are the Media Library's size: 28 px covers in taller rows. (#15)
 - Fixed: double-clicking a song in the playlist editor, or right-click → **Play**, plays it again. If the
   player doesn't move to it (a list older than the playlist, a song already played on a radio), it plays on
