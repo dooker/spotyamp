@@ -1591,7 +1591,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       st.pl.sel = new Set([idx]);
       st.pl.anchor = idx;
     }
-    renderPlaylist();
+    // mark the selection on the rows as they are (like the Media Library): rebuilding them removes the row
+    // under the mouse, and the browser then sends no click or double-click
+    plList.querySelectorAll(".sa-row[data-i]").forEach((r) => r.classList.toggle("sel", st.pl.sel.has(isNaN(+r.dataset.i) ? r.dataset.i : +r.dataset.i)));
   });
   plList.addEventListener("dblclick", (e) => {
     const i = rowIndex(e);
