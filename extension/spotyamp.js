@@ -1284,13 +1284,6 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (sh.total == null && pg.next == null) sh.total = pg.rows.length;
     return { show: sh, rows: pg.rows };
   }
-  function showArt(sh) {
-    if (!sh.img) return;
-    mlArt.style.backgroundImage = `url("${sh.img}")`;
-    mlArt.dataset.tip = sh.name + " (click: back to the playing track)";
-    mlArt.dataset.preview = "1";
-    syncMlArt();
-  }
   async function moreEpisodes() {
     const sh = st.ml.show;
     if (!sh || sh.next == null || sh.busy) return;
@@ -1570,8 +1563,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         if (gen !== st.ml.gen) return;
         st.ml.show = r.show;
         st.ml.rows = r.rows;
-        mlCrumb.textContent = label + "  ▸  " + r.show.name;
-        showArt(r.show);
+        mlCrumb.textContent = label + "  ▸  " + r.show.name; // its picture is in the episode list's header
       } else if (st.ml.container) {
         const r = await fetchTracks(st.ml.container.uri);
         if (r) {
