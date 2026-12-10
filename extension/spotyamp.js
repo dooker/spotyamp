@@ -226,6 +226,28 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-np-meta div+div{font:13px/17px Arial;color:var(--g)}
 .sa-np-lyr{flex:1;overflow:auto;padding:30% 14px;font:bold 15px/24px Arial;color:#2a7a2a;text-align:center;scroll-behavior:smooth}
 .sa-np-lyr div{cursor:pointer;padding:1px 0}
+.sa-np-desc{flex:1;overflow:auto;padding:10px 14px;font:12px/17px Arial;color:#3fbf3f;user-select:text}
+.sa-np-desc .h{font:bold 15px/19px Arial;color:#fff}
+.sa-np-desc .s{color:var(--gold);margin:2px 0 8px;font-size:11px}
+.sa-np-desc p{margin:0 0 8px}
+.sa-np-desc .m{color:#2a7a2a;text-align:center;margin-top:30%}
+.sa-fbtn.off{color:#7a7a86;cursor:default}
+.sa-fbtn.off .sa-led{opacity:.3}
+.sa-link{color:var(--gold);text-decoration:underline;cursor:pointer}
+.sa-link:focus-visible{outline:1px dotted var(--gold);outline-offset:2px}
+.sa-show{display:flex;gap:10px;padding:8px 6px;border-bottom:1px solid #222}
+.sa-show img{width:84px;height:84px;object-fit:cover;flex:none}
+.sa-show .i{min-width:0;flex:1}
+.sa-show .n{color:#fff;font:bold 14px/18px Arial}
+.sa-show .p{color:var(--gold);font-size:11px;margin:2px 0 4px}
+.sa-show .d{color:#3fbf3f;font-size:11px;line-height:14px;max-height:42px;overflow:hidden;white-space:normal}
+.sa-row > .c4,.sa-cols > .c4{width:12%;overflow:hidden;text-overflow:ellipsis;flex:none;text-align:right;color:#3f9f3f}
+.sa-cols > .c4{color:var(--ink)}
+.ep .sa-row > .c2,.ep .sa-cols > .c2{width:13%}
+.ep .sa-row > .c3,.ep .sa-cols > .c3{width:9%;text-align:right}
+.sa-row.played > .t{color:#3f9f3f}
+.sa-row.na{color:#2a5a2a}
+.sa-tag{margin-left:6px;padding:0 3px;font-size:9px;border:1px solid var(--gold);color:var(--gold);vertical-align:1px}
 .sa-np-lyr div.now{color:#fff;font-size:18px;text-shadow:0 0 6px rgba(0,255,0,.5)}
 .sa-np-lyr::-webkit-scrollbar{width:0}
 .sa-tabs{position:absolute;left:calc(6px*var(--z));right:calc(6px*var(--z));top:calc(16px*var(--z));height:calc(11px*var(--z));display:flex;gap:calc(3px*var(--z));align-items:center}
@@ -520,8 +542,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   W.np.append(titleBar("NOW PLAYING", "np"));
   const npCoverTab = h("div", { class: "sa-fbtn", onclick: () => setNpTab("cover") }, h("span", {}, h("span", { class: "sa-led" }), "COVER ART"));
   const npLyrTab = h("div", { class: "sa-fbtn", onclick: () => setNpTab("lyrics") }, h("span", {}, h("span", { class: "sa-led" }), "LYRICS"));
+  const npDescTab = h("div", { class: "sa-fbtn", "data-tip": "The playing episode's description", onclick: () => npDescTab.classList.contains("off") || setNpTab("desc") }, h("span", {}, h("span", { class: "sa-led" }), "DESCRIPTION"));
   const npSynced = h("div", { class: "sa-synced", "data-tip": "Lyrics follow the song (line-synced)" }, "SYNCED");
-  W.np.append(h("div", { class: "sa-tabs" }, npCoverTab, npLyrTab, h("div", { class: "sp" }), npSynced));
+  W.np.append(h("div", { class: "sa-tabs" }, npCoverTab, npLyrTab, npDescTab, h("div", { class: "sp" }), npSynced));
   const npCanvas = h("video", { class: "sa-np-canvas", loop: "", playsinline: "", preload: "auto" });
   npCanvas.muted = true;
   npCanvas.addEventListener("error", () => npCanvas.dataset.ready && canvasFailed());
@@ -529,7 +552,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   const npCover = h("div", { class: "sa-np-cover" }, npCanvas);
   const npMeta = h("div", { class: "sa-np-meta" });
   const npLyr = h("div", { class: "sa-np-lyr" });
-  const npBody = h("div", { class: "sa-np-body" }, npCover, npMeta, npLyr);
+  const npDesc = h("div", { class: "sa-np-desc" });
+  const npBody = h("div", { class: "sa-np-body" }, npCover, npMeta, npLyr, npDesc);
   W.np.append(h("div", { class: "sa-body" }, npBody), h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd", style: { justifyContent: "flex-start" } }, "")), h("div", { class: "sa-grip", "data-resize": "np" }));
   const npFoot = W.np.querySelector(".sa-foot .sa-flcd");
 
@@ -1356,6 +1380,71 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (t.artists?.items) return t.artists.items.map((a) => a.profile?.name).join(", ");
     return t.metadata?.artist_name || "";
   }
+  // ---------- podcasts: info and episodes (Spotify's ShowAPI), 50 at a time ----------
+  const coverOf = (arr, want) => {
+    const a = (arr || []).filter((x) => x?.url);
+    if (!a.length) return "";
+    return img(a.reduce((b, x) => (Math.abs((x.width || 300) - want) < Math.abs((b.width || 300) - want) ? x : b)).url);
+  };
+  // a release date is a calendar date (Spotify sends midnight UTC): show that date in every time zone
+  const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
+  function episodeRow(e) {
+    const ms = e.duration?.milliseconds || 0;
+    const ps = e.playedState || {};
+    const pos = ps.playPositionMilliseconds || 0;
+    const progress = ps.state === "COMPLETED" ? "played" : pos > 0 && ms ? Math.max(1, Math.ceil((ms - pos) / 60000)) + " min left" : "";
+    const video = (e.mediaTypes || []).includes("VIDEO");
+    const playable = e.playability?.playable !== false;
+    return {
+      uri: e.uri, name: e.name || "", episode: true, ms, video, playable,
+      c2: fmtDate(e.releaseDate?.isoString), c3: ms ? fmt(ms) : "", c4: playable ? progress : "not available",
+      img: coverOf(e.coverArt, 64), dim: !playable, played: ps.state === "COMPLETED",
+    };
+  }
+  // one page of a podcast's episodes (or an audiobook's chapters)
+  async function showPage(sh, offset) {
+    const SA = P.ShowAPI;
+    let c;
+    if (sh.book) c = await SA.getBookContents(sh.uri, { offset, limit: 50 });
+    else c = await SA.getContents(sh.uri, { offset, limit: 50 });
+    const items = c?.items || [];
+    if (c?.totalCount != null) sh.total = c.totalCount;
+    const next = c?.nextOffset;
+    const more = next != null && next > offset && items.length > 0 && (sh.total == null || next < sh.total);
+    return { rows: items.map(episodeRow), next: more ? next : null };
+  }
+  async function fetchShow(uri) {
+    const m = await P.ShowAPI.getMetadata(uri);
+    const book = typeOf(uri) === "audiobook" || /book/i.test(JSON.stringify(m.showTypes || "") + (m.podcastType || ""));
+    const sh = { uri, book, name: m.name || "", publisher: m.publisherName || "", desc: m.description || "", img: coverOf(m.coverArt, 300), next: 0, total: null };
+    const pg = await showPage(sh, 0);
+    sh.next = pg.next;
+    if (sh.total == null && pg.next == null) sh.total = pg.rows.length;
+    return { show: sh, rows: pg.rows };
+  }
+  async function moreEpisodes() {
+    const sh = st.ml.show;
+    if (!sh || sh.next == null || sh.busy) return;
+    sh.busy = true;
+    sh.moreFailed = false;
+    try {
+      const pg = await showPage(sh, sh.next);
+      if (st.ml.show !== sh) return; // left the podcast meanwhile
+      st.ml.rows.push(...pg.rows);
+      sh.next = pg.next;
+    } catch {
+      sh.moreFailed = true; // no automatic retry on scroll: the list shows RETRY
+    } finally {
+      sh.busy = false;
+    }
+    if (st.ml.show === sh) renderML();
+  }
+  // long podcasts: the next 50 episodes when the list is scrolled near its end
+  mlList.addEventListener("scroll", () => {
+    const sh = st.ml.show;
+    if (!sh || sh.next == null || sh.busy || sh.moreFailed || mlList.scrollTop + mlList.clientHeight < mlList.scrollHeight - 200) return;
+    moreEpisodes();
+  });
   // a song's album cover for list thumbnails: the small size when the data has labelled sizes
   function trackImg(t) {
     const im = t?.album?.images || t?.images || [];
@@ -1593,6 +1682,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     round: it.type === "artist",
     container: true,
   });
+  const STALE = new Error("stale"); // a newer loadML started while this one waited
   async function loadML() {
     renderTree();
     const v = st.ml.view;
@@ -1607,31 +1697,43 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const label = TREE.flatMap((g) => g[1]).find((x) => x[0] === v)?.[1] || "";
     mlCrumb.textContent = st.ml.container ? label + "  ▸  " + st.ml.container.name : label;
     mlStatus.textContent = "LOADING…";
+    const gen = (st.ml.gen = (st.ml.gen || 0) + 1); // a newer loadML makes this one's results stale
+    // every answer is checked before it is written: a slower, older answer must not replace a newer list
+    const fresh = (x) => { if (gen !== st.ml.gen) throw STALE; return x; };
     st.ml.rows = [];
     st.ml.special = null;
+    st.ml.show = null;
+    const isShow = !!st.ml.container && ["show", "audiobook"].includes(typeOf(st.ml.container.uri));
+    // the old list must not stay clickable while the new one loads
+    if (st.ml.container) mlList.replaceChildren(h("div", { class: "sa-msg" }, isShow ? "Loading episodes\u2026" : "Loading\u2026"));
     try {
-      if (st.ml.container) {
-        const r = await fetchTracks(st.ml.container.uri);
+      if (isShow) {
+        const r = fresh(await fetchShow(st.ml.container.uri));
+        st.ml.show = r.show;
+        st.ml.rows = r.rows;
+        mlCrumb.textContent = label + "  ▸  " + r.show.name; // its picture is in the episode list's header
+      } else if (st.ml.container) {
+        const r = fresh(await fetchTracks(st.ml.container.uri));
         if (r) {
           st.ml.rows = r.rows.map((t) => ({ ...t, c2: t.artist, c3: fmt(t.ms) }));
           mlCrumb.textContent = label + "  ▸  " + (r.title || st.ml.container.name);
         } else st.ml.special = "noopen";
       } else if (v === "home") {
-        const r = await loadHome(st.ml.homeFacet);
+        const r = fresh(await loadHome(st.ml.homeFacet));
         st.ml.rows = r.rows;
         if (r.greeting) mlCrumb.textContent = r.greeting;
       } else if (v === "recent") {
-        const r = await P.RecentlyPlayedAPI.getContexts();
+        const r = fresh(await P.RecentlyPlayedAPI.getContexts());
         st.ml.rows = (r || []).map(containerRow);
       } else if (["playlists", "albums", "artists", "shows"].includes(v)) {
         const want = { playlists: ["playlist", "folder"], albums: ["album", "pre-release-album"], artists: ["artist"], shows: ["show", "audiobook"] }[v];
-        st.ml.rows = (await library()).filter((i) => want.includes(i.type)).map(containerRow);
+        st.ml.rows = fresh(await library()).filter((i) => want.includes(i.type)).map(containerRow);
       } else if (v === "liked") {
-        const r = await fetchTracks("spotify:user:" + (P.username || "me") + ":collection");
+        const r = fresh(await fetchTracks("spotify:user:" + (P.username || "me") + ":collection"));
         st.ml.rows = r.rows.map((t) => ({ ...t, c2: t.artist, c3: fmt(t.ms) }));
         st.ml.likedContext = true;
       } else if (v === "search") {
-        if (st.ml.query) await runSearch(st.ml.query);
+        if (st.ml.query) await runSearch(st.ml.query, fresh);
         else st.ml.special = "searchhint";
       } else if (v === "lyrics") {
         st.ml.special = "lyrics";
@@ -1643,13 +1745,15 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         st.ml.special = "nowplaying";
       }
     } catch (err) {
+      if (err === STALE || gen !== st.ml.gen) return;
       st.ml.special = "error";
       st.ml.error = String(err?.message || err);
     }
+    if (gen !== st.ml.gen) return;
     renderML();
   }
-  async function runSearch(q) {
-    const r = await S.GraphQL.Request(S.GraphQL.Definitions.searchModalResults, { searchTerm: q, offset: 0, limit: 50, numberOfTopResults: 50, includeAudiobooks: true, includeAuthors: false, includePreReleases: true });
+  async function runSearch(q, fresh = (x) => x) {
+    const r = fresh(await S.GraphQL.Request(S.GraphQL.Definitions.searchModalResults, { searchTerm: q, offset: 0, limit: 50, numberOfTopResults: 50, includeAudiobooks: true, includeAuthors: false, includePreReleases: true }));
     const items = r.data?.searchV2?.topResultsV2?.itemsV2 || [];
     st.ml.rows = items
       .map((x) => x.item?.data)
@@ -1818,31 +1922,52 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       return;
     }
     if (sp === "error") {
-      mlList.replaceChildren(h("div", { class: "sa-msg" }, "Could not load: " + st.ml.error));
+      mlList.replaceChildren(h("div", { class: "sa-msg" }, "Could not load: " + st.ml.error, h("div", { style: { marginTop: "10px" } }, h("span", { class: "sa-fbtn", style: { display: "inline-flex", padding: "0 10px", height: "20px" }, onclick: () => loadML() }, "RETRY"))));
       status("ERROR");
       return;
     }
     const tracksView = st.ml.container || v === "liked";
+    const sh = st.ml.show;
     const frag = document.createDocumentFragment();
-    frag.append(h("div", { class: "sa-cols" }, h("span", { class: "t" }, tracksView ? "Title" : "Name"), h("span", { class: "c2" }, tracksView ? "Artist" : "By"), h("span", { class: "c3" }, tracksView ? "Time" : "Type")));
+    if (sh) {
+      frag.append(
+        h("div", { class: "sa-show" },
+          sh.img ? h("img", { src: sh.img, alt: "", draggable: "false" }) : null,
+          h("div", { class: "i" },
+            h("div", { class: "n" }, sh.name),
+            h("div", { class: "p" }, [sh.publisher, sh.total != null ? sh.total + (sh.book ? " chapter" : " episode") + (sh.total === 1 ? "" : "s") : ""].filter(Boolean).join("  ·  ")),
+            h("div", { class: "d" }, sh.desc)))
+      );
+      frag.append(h("div", { class: "sa-cols" }, h("span", { class: "t" }, sh.book ? "Chapter" : "Episode"), h("span", { class: "c2" }, "Date"), h("span", { class: "c3" }, "Length"), h("span", { class: "c4" }, "Progress")));
+      if (!st.ml.rows.length) frag.append(h("div", { class: "sa-msg" }, sh.book ? "This audiobook has no chapters." : "This podcast has no episodes yet."));
+    } else frag.append(h("div", { class: "sa-cols" }, h("span", { class: "t" }, tracksView ? "Title" : "Name"), h("span", { class: "c2" }, tracksView ? "Artist" : "By"), h("span", { class: "c3" }, tracksView ? "Time" : "Type")));
     const curUri = S.Player.data?.item?.uri;
     const thumbs = tracksView || st.ml.rows.some((r) => r.img); // song lists always: a placeholder if a song has no cover
     mlList.classList.toggle("th", thumbs);
+    mlList.classList.toggle("ep", !!sh);
     st.ml.rows.forEach((r, i) => {
       if (r.hdr) return frag.append(h("div", { class: "sa-row hdr home" }, esc(r.name)));
       frag.append(
         h(
           "div",
-          { class: `sa-row ${st.ml.sel.has(i) ? "sel" : ""} ${r.uri === curUri || r.uri === S.Player.data?.context?.uri ? "cur" : ""}`, "data-i": i },
+          { class: `sa-row ${st.ml.sel.has(i) ? "sel" : ""} ${r.uri === curUri || r.uri === S.Player.data?.context?.uri ? "cur" : ""} ${r.dim ? "dim na" : ""} ${r.played ? "played" : ""}`, "data-i": i },
           thumbs ? (r.img ? h("img", { class: "th" + (r.round ? " round" : ""), src: r.img, loading: "lazy", alt: "", draggable: "false" }) : h("div", { class: "th-ph" })) : null,
-          h("span", { class: "t" }, (r.container && !thumbs ? "▸ " : "") + esc(r.name)),
+          h("span", { class: "t" }, (r.container && !thumbs ? "▸ " : "") + esc(r.name), r.video ? h("span", { class: "sa-tag" }, "VIDEO") : null),
           h("span", { class: "c2" }, esc(r.c2)),
-          h("span", { class: "c3" }, esc(r.c3))
+          h("span", { class: "c3" }, esc(r.c3)),
+          sh ? h("span", { class: "c4" }, esc(r.c4 || "")) : null
         )
       );
     });
+    if (sh?.next != null)
+      frag.append(
+        sh.moreFailed
+          ? h("div", { class: "sa-msg" }, "Couldn't load more. ", h("span", { class: "sa-link", onclick: () => moreEpisodes() }, "Retry"))
+          : h("div", { class: "sa-msg" }, "Loading more\u2026")
+      );
     mlList.replaceChildren(frag);
     const total = st.ml.rows.reduce((a, r) => a + (r.ms || 0), 0);
+    if (sh) return status(`${sh.total ?? st.ml.rows.length} ${sh.book ? "CHAPTERS" : "EPISODES"}${sh.book ? "" : "  —  NEWEST FIRST"}  —  DOUBLE-CLICK TO PLAY`);
     status(`${st.ml.rows.filter((r) => !r.hdr).length} ITEMS${total ? "  " + fmt(total) : ""}${tracksView ? "  —  DOUBLE-CLICK TO PLAY" : "  —  DOUBLE-CLICK TO OPEN, RIGHT-CLICK TO PLAY"}`);
   }
   async function transfer(d) {
@@ -2056,6 +2181,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const r = st.ml.rows[i];
     if (!r || r.hdr) return;
     if (r.container) return S.Player.playUri(r.uri);
+    if (r.episode && !r.playable) return toast("This episode isn't available");
     const ctx = st.ml.container?.uri || (st.ml.view === "liked" ? "spotify:user:" + P.username + ":collection" : null);
     try {
       if (ctx) await S.Player.playUri(ctx, {}, { skipTo: { uri: r.uri, uid: r.uid, index: i } });
@@ -2069,7 +2195,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (i != null) mlPlay(i);
   }
   async function mlEnqueueSelected() {
-    const rows = [...st.ml.sel].map((i) => st.ml.rows[i]).filter((r) => r && !r.container && !r.hdr);
+    const rows = [...st.ml.sel].map((i) => st.ml.rows[i]).filter((r) => r && !r.container && !r.hdr && r.playable !== false);
     if (!rows.length) return toast("Select tracks first");
     await S.addToQueue(rows.map((r) => ({ uri: r.uri })));
     toast(`Added ${rows.length} to queue`);
@@ -2115,8 +2241,34 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         { label: "Open", fn: () => mlOpenContainer(r) },
         { label: "Show in normal Spotify", fn: () => showInSpotify(r.uri) },
       ]);
+    else if (r?.episode) episodeMenu(e, [...st.ml.sel].map((k) => st.ml.rows[k]).filter(Boolean), i);
     else trackMenu(e, [...st.ml.sel].map((k) => st.ml.rows[k]), { play: () => mlPlay(i) });
   });
+  function episodeMenu(e, rows, i) {
+    const ok = rows.filter((x) => x.playable);
+    const allPlayed = rows.every((x) => x.played);
+    menu(e, [
+      { label: "Play", disabled: !st.ml.rows[i]?.playable, fn: () => mlPlay(i) },
+      { label: "Add to queue", disabled: !ok.length, fn: async () => { await S.addToQueue(ok.map((x) => ({ uri: x.uri }))); toast(ok.length > 1 ? `Added ${ok.length} to queue` : "Added to queue"); setTimeout(() => loadPlaylist(), 400); } },
+      { label: allPlayed ? "Mark as unplayed" : "Mark as played", fn: () => markPlayed(rows, !allPlayed) },
+      "-",
+      { label: "Show in normal Spotify", fn: () => showInSpotify(st.ml.rows[i].uri) },
+    ]);
+  }
+  async function markPlayed(rows, played) {
+    let failed = 0;
+    for (const x of rows) {
+      try {
+        await (played ? P.LibraryAPI.markAsPlayed(x.uri) : P.LibraryAPI.markAsUnPlayed(x.uri));
+        x.played = played;
+        if (x.playable) x.c4 = played ? "played" : "";
+      } catch {
+        failed++;
+      }
+    }
+    if (failed) toast(`Couldn't change ${failed} of ${rows.length}`);
+    renderML();
+  }
 
   function updateArt() {
     const it = S.Player.data?.item;
@@ -2138,6 +2290,66 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   }
 
   // ------------------------------------------------------------------ now playing window
+  // the tab Now Playing actually shows: DESCRIPTION only for episodes (the choice is kept for the next one)
+  const isEpisode = () => typeOf(S.Player.data?.item?.uri || "") === "episode";
+  function npShownTab() {
+    if (st.npTab === "desc") return isEpisode() ? "desc" : "cover";
+    return st.npTab === "lyrics" && lyricsAvailable() ? "lyrics" : "cover";
+  }
+  // episode description: Spotify's HTML, rebuilt as plain paragraphs and links (nothing else is kept)
+  async function loadEpisodeDesc() {
+    const uri = S.Player.data?.item?.uri;
+    if (!uri || typeOf(uri) !== "episode") return;
+    if (st.epDesc?.uri === uri && !st.epDesc.failed) return;
+    const mine = { uri, loading: true };
+    st.epDesc = mine;
+    let res;
+    try {
+      const e = await P.ShowAPI.getEpisodeOrChapter(uri);
+      res = { uri, html: e?.htmlDescription || "", text: e?.description || "", date: e?.releaseDate?.isoString, show: e?.podcast?.name || "" };
+    } catch {
+      res = { uri, failed: true };
+    }
+    if (st.epDesc === mine) st.epDesc = res;
+  }
+  function descNodes(html, text) {
+    const out = [];
+    if (!html) return text ? [h("p", {}, text)] : [];
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    let p = h("p");
+    const flush = () => { if (p.textContent.trim()) out.push(p); p = h("p"); };
+    const walk = (n) => {
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3) p.append(c.textContent);
+        else if (c.nodeName === "BR") p.append(h("br"));
+        else if (c.nodeName === "A" && /^https?:/i.test(c.getAttribute("href") || "")) {
+          const href = c.getAttribute("href");
+          // a real link (keyboard, screen readers) that opens in the browser
+          p.append(h("a", { class: "sa-link", href, rel: "noopener noreferrer", "data-tip": href, onclick: (e) => { e.preventDefault(); window.open(href, "_blank"); } }, c.textContent));
+        } else if (/^(P|DIV|UL|OL|LI|H\d)$/.test(c.nodeName)) { flush(); if (c.nodeName === "LI") p.append("• "); walk(c); flush(); }
+        else walk(c);
+      }
+    };
+    walk(doc.body);
+    flush();
+    return out;
+  }
+  let npDescUri = null;
+  function renderNpDesc() {
+    const it = S.Player.data?.item, D = st.epDesc;
+    const key = D && D.uri === it?.uri ? D.uri + (D.loading ? "?" : D.failed ? "!" : "") : "";
+    if (key === npDescUri) return;
+    npDescUri = key;
+    if (!D || D.uri !== it?.uri || D.loading) return npDesc.replaceChildren(h("p", { class: "m" }, "Loading description\u2026"));
+    if (D.failed) return npDesc.replaceChildren(h("p", { class: "m" }, "Couldn't load the description. ", h("a", { class: "sa-link", href: "#", onclick: (e) => { e.preventDefault(); loadEpisodeDesc().then(renderNp); } }, "Try again")));
+    const body = descNodes(D.html, D.text);
+    npDesc.replaceChildren(
+      h("div", { class: "h" }, it?.name || ""),
+      h("div", { class: "s" }, [D.show, fmtDate(D.date)].filter(Boolean).join("  ·  ")),
+      ...(body.length ? body : [h("p", { class: "m" }, "This episode has no description.")])
+    );
+    npDesc.scrollTop = 0;
+  }
   // Now Playing offers LYRICS only when there is something behind it. While a new song's lyrics are still
   // being looked up, keep the previous answer so the button doesn't flash on and off.
   let npHasLyrics = false;
@@ -2151,13 +2363,14 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (L.loading) return npHasLyrics;
     return (npHasLyrics = !!(L.lines?.length || L.failed));
   }
-  // the tab actually shown: the user's choice, unless the song has no lyrics (the choice is kept for the next song)
-  const npShowsLyrics = () => st.npTab === "lyrics" && lyricsAvailable();
+  // LYRICS is shown: the user's choice, unless the song has no lyrics (the choice is kept for the next song)
+  const npShowsLyrics = () => npShownTab() === "lyrics";
   function setNpTab(t) {
     st.npTab = t;
     store.set("npTab", t);
     syncMlArt();
     if (t === "lyrics") loadLyrics().then(renderNp);
+    if (t === "desc") loadEpisodeDesc().then(renderNp);
     renderNp();
   }
   let npLyrUri = null;
@@ -2207,7 +2420,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const css = bg ? `url("${bg}")` : "none";
     if (npCover.style.backgroundImage !== css) npCover.style.backgroundImage = css;
     npCover.classList.toggle("hero", !!pic);
-    const want = !!hero?.canvas && !canvasOff() && !npShowsLyrics() && st.mode === "classic" && st.shown.np && !st.shade.np && !document.hidden && !videoState().on;
+    const want = !!hero?.canvas && !canvasOff() && npShownTab() === "cover" && st.mode === "classic" && st.shown.np && !st.shade.np && !document.hidden && !videoState().on;
     if (want) {
       if (npCanvas.dataset.src !== hero.canvas) {
         npCanvas.dataset.src = hero.canvas;
@@ -2284,14 +2497,21 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   function renderNp() {
     const it = S.Player.data?.item;
     const hasLyr = lyricsAvailable();
-    const lyr = st.npTab === "lyrics" && hasLyr;
+    const tab = npShownTab();
+    const lyr = tab === "lyrics";
     npLyrTab.style.display = hasLyr ? "" : "none";
     npSynced.style.display = hasLyr ? "" : "none";
     syncMlArt();
-    npCoverTab.querySelector(".sa-led").classList.toggle("on", !lyr);
+    npCoverTab.querySelector(".sa-led").classList.toggle("on", tab === "cover");
     npLyrTab.querySelector(".sa-led").classList.toggle("on", lyr);
-    npCover.style.display = lyr ? "none" : "";
+    npDescTab.querySelector(".sa-led").classList.toggle("on", tab === "desc");
+    npDescTab.classList.toggle("off", !isEpisode());
+    npDescTab.dataset.tip = isEpisode() ? "The playing episode's description" : "Only for podcast episodes";
+    npCover.style.display = tab === "cover" ? "" : "none";
+    npMeta.style.display = tab === "desc" ? "none" : "";
     npLyr.style.display = lyr ? "" : "none";
+    npDesc.style.display = tab === "desc" ? "" : "none";
+    if (tab === "desc") renderNpDesc();
     const u = it?.metadata?.image_xlarge_url || it?.metadata?.image_large_url || it?.metadata?.image_url || it?.images?.[0]?.url;
     npCover.dataset.cover = u ? img(u) : "";
     syncCanvas();
@@ -2549,6 +2769,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     loadAudio();
     updateArt();
     loadLyrics().then(renderNp); // every song: Now Playing shows LYRICS only for songs that have them
+    if (st.npTab === "desc") loadEpisodeDesc().then(renderNp);
     renderNp();
     loadPlaylist().then(() => renderPlaylist(true));
     if (st.ml.special === "nowplaying") renderML();
