@@ -701,8 +701,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   });
   // volume goes through setDevVolume: throttled, the final value always sent, the thumb follows the mouse
   // (on a TV or speaker each change is a network round trip and getVolume() lags behind)
-  hSlider(vol, 14, (f) => setDevVolume(f), (f) => { setDevVolume(f, true); holdVolPreview(); });
-  vol.addEventListener("wheel", (e) => { e.preventDefault(); if (e.deltaY) volStep(-Math.sign(e.deltaY)); });
+  hSlider(vol, 14, (f) => !volLocked() && setDevVolume(f), (f) => { if (!volLocked()) setDevVolume(f, true); holdVolPreview(); });
+  vol.addEventListener("wheel", (e) => { e.preventDefault(); if (!volLocked()) volWheel(e); });
 
   // ------------------------------------------------------------------ menus
   let menuEl = null;
@@ -1744,6 +1744,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (f == null || !Number.isFinite(f)) return;
     f = clamp(f, 0, 1);
     st.cnVolPreview = f;
+    clearTimeout(st.cnPrevT); // a new value keeps the preview: no snapping back mid-drag
     const now = Date.now();
     clearTimeout(st.cnVolT);
     const send = () => { st.cnVolSent = Date.now(); S.Player.setVolume(f); };
@@ -1757,12 +1758,31 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     st.cnPrevT = setTimeout(() => (st.cnVolPreview = null), 1500);
   }
   // one 5% step per wheel notch or key press, counted from the last value set (not the device's lagging one)
-  function volStep(dir) {
-    const now = Date.now();
-    if (now - (st.cnWheelAt || 0) < 150) return;
-    st.cnWheelAt = now;
-    setDevVolume((st.cnVolPreview ?? S.Player.getVolume()) + dir * 0.05, true);
+  // n steps of 5 %, counted from the last value set (not the device's lagging one); throttled to the device
+  function volStep(n) {
+    if (volLocked()) return;
+    setDevVolume((st.cnVolPreview ?? S.Player.getVolume()) + n * 0.05);
     holdVolPreview();
+  }
+  // a wheel notch is one step however fast the notches come; a trackpad's many small events add up the same way
+  function volWheel(e) {
+    const now = Date.now();
+    if (now - (st.wheelAt || 0) > 250) st.wheelAcc = 0;
+    st.wheelAt = now;
+    const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    if (Math.abs(d) >= 40) {
+      st.wheelAcc = 0; // a mouse wheel notch: exactly one step
+      return volStep(-Math.sign(d));
+    }
+    st.wheelAcc = (st.wheelAcc || 0) + d; // trackpad: small movements add up to a step
+    if (Math.abs(st.wheelAcc) < 100) return;
+    st.wheelAcc = 0;
+    volStep(-Math.sign(d));
+  }
+  // like the Devices slider: no volume changes while a device reports none, or playback is moving
+  function volLocked() {
+    const s2 = P.ConnectAPI?.state, act = s2?.activeDevice;
+    return !!((act && act.volume == null) || st.cnBusy || s2?.connectingDevice);
   }
   function updateCnVol() {
     if (!cnVolEl) return;
@@ -1828,7 +1848,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     trk.addEventListener("wheel", (e) => {
       e.preventDefault();
       if (volNA || !e.deltaY) return;
-      volStep(-Math.sign(e.deltaY));
+      volWheel(e);
     });
     const row = (d) => {
       const busy = st.cnBusy === d.id || s2.connectingDevice?.id === d.id;
