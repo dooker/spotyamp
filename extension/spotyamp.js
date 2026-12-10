@@ -267,6 +267,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-row img.th{width:28px;height:28px;flex:none;object-fit:cover;background:#111;box-shadow:0 0 0 1px #222}
 .sa-row img.th.round{border-radius:50%}
 .sa-link{color:var(--gold);text-decoration:underline;cursor:pointer}
+.sa-link:focus-visible{outline:1px dotted var(--gold);outline-offset:2px}
 .sa-row .th-ph{width:28px;height:28px;flex:none;background:#0c160c;box-shadow:0 0 0 1px #222}
 .sa-row.hdr.home{height:26px;align-items:flex-end;padding-bottom:3px;font-size:11px;border-top:none}
 .sa-ml-bar .sa-fbtn.on{background:linear-gradient(var(--btn2),var(--btn1));box-shadow:inset 1px 1px 0 #3c3c48,inset -1px -1px 0 #fff,0 0 0 1px #000}
@@ -2013,7 +2014,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (lyr && L && L.uri === it?.uri && npLyrUri !== L.uri + (L.loading ? "?" : L.failed ? "!" : "")) {
       npLyrUri = L.uri + (L.loading ? "?" : L.failed ? "!" : "");
       if (L.loading) npLyr.replaceChildren(h("div", {}, "Loading lyrics\u2026"));
-      else if (L.failed) npLyr.replaceChildren(h("div", {}, "Couldn't load lyrics (offline?). ", h("span", { class: "sa-link", onclick: () => loadLyrics().then(renderNp) }, "Try again")));
+      else if (L.failed) npLyr.replaceChildren(h("div", {}, "Couldn't load lyrics (offline?). ", h("a", { class: "sa-link", href: "#", onclick: (e) => { e.preventDefault(); loadLyrics().then(renderNp); } }, "Try again")));
       else if (!L.lines?.length) npLyr.replaceChildren(h("div", {}, "No lyrics for this track"));
       else npLyr.replaceChildren(...L.lines.map((l, i) => h("div", { "data-li": i, onclick: () => synced && S.Player.seek(+l.startTimeMs) }, l.words || "\u266A")));
     }
