@@ -7,6 +7,7 @@ Builds are named by date and commit (see About SpotyAmp in the O menu); each lin
 - **About SpotyAmp** in the O menu: the build, who made it with links to GitHub, the keys, and this
   version history, with scrolling credits. `spotyamp install` / `reload` stamp the build. (#13)
 - The playlist editor's covers are the Media Library's size: 28 px covers in taller rows. (#15)
+- Fixed: About SpotyAmp stays on top, and no window shows the Media Library's column header through it. (#20)
 - Fixed: double-clicking a song in the playlist editor, or right-click → **Play**, plays it again. If the
   player doesn't move to it (a list older than the playlist, a song already played on a radio), it plays on
   its own. Your Episodes and Liked Songs filtered by an artist no longer list all Liked Songs. (#17)
