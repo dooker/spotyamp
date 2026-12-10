@@ -701,8 +701,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     seekPreview = null;
     S.Player.seek(Math.round(f * S.Player.getDuration()));
   });
-  hSlider(vol, 14, (f) => S.Player.setVolume(f));
-  vol.addEventListener("wheel", (e) => { e.preventDefault(); S.Player.setVolume(clamp(S.Player.getVolume() - Math.sign(e.deltaY) * 0.05, 0, 1)); });
+  // volume goes through setDevVolume: throttled, the final value always sent, the thumb follows the mouse
+  // (on a TV or speaker each change is a network round trip and getVolume() lags behind)
+  hSlider(vol, 14, (f) => !volLocked() && setDevVolume(f), (f) => { if (!volLocked()) setDevVolume(f, true); holdVolPreview(); });
+  vol.addEventListener("wheel", (e) => { e.preventDefault(); if (!volLocked()) volWheel(e); });
 
   // ------------------------------------------------------------------ menus
   let menuEl = null;
@@ -811,7 +813,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     seek.querySelector(".sa-thumb").style.left = f * (248 - 29) + "px";
     seek.querySelector(".fill").style.width = f * (248 - 29) + 14 + "px";
     // volume
-    const v = S.Player.getVolume();
+    const v = st.cnVolPreview ?? S.Player.getVolume();
     vol.querySelector(".sa-thumb").style.left = v * (68 - 14) + "px";
     vol.querySelector(".fill").style.width = v * 66 + "px";
     vol.dataset.tip = `Volume: ${Math.round(v * 100)}%`;
@@ -1752,12 +1754,56 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     if (f == null || !Number.isFinite(f)) return;
     f = clamp(f, 0, 1);
     st.cnVolPreview = f;
+    clearTimeout(st.cnPrevT); // a new value keeps the preview: no snapping back mid-drag
     const now = Date.now();
     clearTimeout(st.cnVolT);
     const send = () => { st.cnVolSent = Date.now(); S.Player.setVolume(f); };
     if (final || now - (st.cnVolSent || 0) > 120) send();
     else st.cnVolT = setTimeout(send, 120);
     updateCnVol();
+  }
+  // show the value just set until the device has had time to confirm it
+  function holdVolPreview() {
+    clearTimeout(st.cnPrevT);
+    st.cnPrevT = setTimeout(() => (st.cnVolPreview = null), 1500);
+  }
+  // n steps of 5 %, counted from the last value set (not the device's lagging one); throttled to the device
+  function volStep(n) {
+    if (volLocked()) return;
+    setDevVolume((st.cnVolPreview ?? S.Player.getVolume()) + n * 0.05);
+    holdVolPreview();
+  }
+  // a wheel notch is one step however fast the notches come; a trackpad's many small events add up the same way
+  function volWheel(e) {
+    if (!e.deltaY) return;
+    // lines or pages (a classic mouse wheel on some systems): every event is a notch, whatever its size
+    if (e.deltaMode !== 0) {
+      st.wheelAcc = 0;
+      return volStep(-Math.sign(e.deltaY));
+    }
+    const now = Date.now();
+    const fresh = now - (st.wheelAt || 0) > 250; // the start of a gesture (or a single wheel notch)
+    if (fresh) st.wheelAcc = 0;
+    st.wheelAt = now;
+    const d = e.deltaY;
+    // pixels (trackpads, and mouse wheels in pixels): every 100 px is a step and the rest carries over, so a
+    // movement gives the same steps however it is split into events. A change of direction starts again.
+    if (Math.sign(st.wheelAcc || 0) === -Math.sign(d)) st.wheelAcc = 0;
+    st.wheelAcc = (st.wheelAcc || 0) + d;
+    let steps = Math.trunc(st.wheelAcc / 100);
+    if (!steps && fresh && Math.abs(d) >= 40) {
+      // a single wheel notch smaller than a step still moves the volume one step
+      st.wheelAcc = 0;
+      return volStep(-Math.sign(d));
+    }
+    if (!steps) return;
+    st.wheelAcc -= steps * 100;
+    volStep(-steps);
+  }
+  // like the Devices slider: no volume changes while a device reports none, or playback is moving
+  function volLocked() {
+    const s2 = P.ConnectAPI?.state, act = s2?.activeDevice;
+    return !!((act && act.volume == null) || st.cnBusy || s2?.connectingDevice);
   }
   function updateCnVol() {
     if (!cnVolEl) return;
@@ -1818,17 +1864,12 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       if (e.button !== 0 || volNA) return;
       e.stopPropagation();
       setDevVolume(fromX(e));
-      st.dragging = { kind: "slider", move: (ev) => setDevVolume(fromX(ev)), end: (ev) => { setDevVolume(fromX(ev), true); clearTimeout(st.cnPrevT); st.cnPrevT = setTimeout(() => (st.cnVolPreview = null), 1500); } };
+      st.dragging = { kind: "slider", move: (ev) => setDevVolume(fromX(ev)), end: (ev) => { setDevVolume(fromX(ev), true); holdVolPreview(); } };
     });
     trk.addEventListener("wheel", (e) => {
       e.preventDefault();
-      if (volNA) return;
-      const now = Date.now();
-      if (now - (st.cnWheelAt || 0) < 150 || !e.deltaY) return; // one 5% step per notch, not per trackpad event
-      st.cnWheelAt = now;
-      setDevVolume((st.cnVolPreview ?? S.Player.getVolume()) - Math.sign(e.deltaY) * 0.05, true);
-      clearTimeout(st.cnPrevT);
-      st.cnPrevT = setTimeout(() => (st.cnVolPreview = null), 1500);
+      if (volNA || !e.deltaY) return;
+      volWheel(e);
     });
     const row = (d) => {
       const busy = st.cnBusy === d.id || s2.connectingDevice?.id === d.id;
@@ -2108,8 +2149,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         r: () => S.Player.toggleRepeat(),
         arrowleft: () => S.Player.seek(Math.max(0, S.Player.getProgress() - 5000)),
         arrowright: () => S.Player.seek(S.Player.getProgress() + 5000),
-        arrowup: () => S.Player.setVolume(clamp(S.Player.getVolume() + 0.05, 0, 1)),
-        arrowdown: () => S.Player.setVolume(clamp(S.Player.getVolume() - 0.05, 0, 1)),
+        arrowup: () => volStep(1),
+        arrowdown: () => volStep(-1),
         j: () => openML("search"),
         l: () => showWin("ml", !st.shown.ml),
         escape: () => { if (menuEl) closeMenu(); else if (st.shown.cn) showWin("cn", false); },
