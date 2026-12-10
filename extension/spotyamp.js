@@ -303,6 +303,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-list.th .sa-row{height:34px;align-items:center}
 .sa-row img.th{width:28px;height:28px;flex:none;object-fit:cover;background:#111;box-shadow:0 0 0 1px #222}
 .sa-row img.th.round{border-radius:50%}
+.sa-link{color:var(--gold);text-decoration:underline;cursor:pointer}
+.sa-link:focus-visible{outline:1px dotted var(--gold);outline-offset:2px}
 .sa-row .pth{width:14px;height:14px;flex:none;align-self:center;object-fit:cover;background:#0c160c;margin-right:-3px}
 .sa-row .pth.sp{background:none}
 .sa-row .th-ph{width:28px;height:28px;flex:none;background:#0c160c;box-shadow:0 0 0 1px #222}
@@ -1230,15 +1232,21 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       st.lyrics = { uri, lines: [] };
       return;
     }
-    if (st.lyrics?.uri === uri) return;
-    st.lyrics = { uri, lines: [], loading: true };
+    if (st.lyrics?.uri === uri && !st.lyrics.failed) return; // cached (a failed lookup is tried again)
+    const mine = { uri, lines: [], loading: true };
+    st.lyrics = mine;
+    let res;
     try {
       const id = uri.split(":")[2];
       const r = await S.CosmosAsync.get(`https://spclient.wg.spotify.com/color-lyrics/v2/track/${id}?format=json&vocalRemoval=false&market=from_token`);
-      st.lyrics = { uri, lines: r?.lyrics?.lines || [], sync: r?.lyrics?.syncType, provider: r?.lyrics?.providerDisplayName };
+      // Spotify answers "no lyrics" with { code: 404 }; anything else without lyrics means the lookup failed
+      const failed = !r?.lyrics && r?.code !== 404;
+      res = { uri, lines: r?.lyrics?.lines || [], sync: r?.lyrics?.syncType, provider: r?.lyrics?.providerDisplayName, failed };
     } catch {
-      st.lyrics = { uri, lines: [] };
+      res = { uri, lines: [], failed: true }; // offline or a Spotify error: not the same as "no lyrics"
     }
+    if (st.lyrics !== mine) return; // the song changed (or a newer lookup started) while this was loading
+    st.lyrics = res;
     if (st.ml.view === "lyrics") renderML();
     renderNp();
   }
@@ -2130,6 +2138,21 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   }
 
   // ------------------------------------------------------------------ now playing window
+  // Now Playing offers LYRICS only when there is something behind it. While a new song's lyrics are still
+  // being looked up, keep the previous answer so the button doesn't flash on and off.
+  let npHasLyrics = false;
+  function lyricsAvailable() {
+    const it = S.Player.data?.item, L = st.lyrics;
+    if (!it?.uri || typeOf(it.uri) !== "track") return (npHasLyrics = false);
+    if (!L || L.uri !== it.uri) {
+      if (!L?.loading) loadLyrics().then(renderNp); // e.g. player data arrived after start-up
+      return npHasLyrics;
+    }
+    if (L.loading) return npHasLyrics;
+    return (npHasLyrics = !!(L.lines?.length || L.failed));
+  }
+  // the tab actually shown: the user's choice, unless the song has no lyrics (the choice is kept for the next song)
+  const npShowsLyrics = () => st.npTab === "lyrics" && lyricsAvailable();
   function setNpTab(t) {
     st.npTab = t;
     store.set("npTab", t);
@@ -2184,7 +2207,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const css = bg ? `url("${bg}")` : "none";
     if (npCover.style.backgroundImage !== css) npCover.style.backgroundImage = css;
     npCover.classList.toggle("hero", !!pic);
-    const want = !!hero?.canvas && !canvasOff() && st.npTab !== "lyrics" && st.mode === "classic" && st.shown.np && !st.shade.np && !document.hidden && !videoState().on;
+    const want = !!hero?.canvas && !canvasOff() && !npShowsLyrics() && st.mode === "classic" && st.shown.np && !st.shade.np && !document.hidden && !videoState().on;
     if (want) {
       if (npCanvas.dataset.src !== hero.canvas) {
         npCanvas.dataset.src = hero.canvas;
@@ -2260,7 +2283,11 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   }
   function renderNp() {
     const it = S.Player.data?.item;
-    const lyr = st.npTab === "lyrics";
+    const hasLyr = lyricsAvailable();
+    const lyr = st.npTab === "lyrics" && hasLyr;
+    npLyrTab.style.display = hasLyr ? "" : "none";
+    npSynced.style.display = hasLyr ? "" : "none";
+    syncMlArt();
     npCoverTab.querySelector(".sa-led").classList.toggle("on", !lyr);
     npLyrTab.querySelector(".sa-led").classList.toggle("on", lyr);
     npCover.style.display = lyr ? "none" : "";
@@ -2272,9 +2299,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const L = st.lyrics;
     const synced = L && L.uri === it?.uri && L.sync === "LINE_SYNCED";
     npSynced.classList.toggle("on", !!synced);
-    if (lyr && L && L.uri === it?.uri && npLyrUri !== L.uri + (L.loading ? "?" : "")) {
-      npLyrUri = L.uri + (L.loading ? "?" : "");
+    if (lyr && L && L.uri === it?.uri && npLyrUri !== L.uri + (L.loading ? "?" : L.failed ? "!" : "")) {
+      npLyrUri = L.uri + (L.loading ? "?" : L.failed ? "!" : "");
       if (L.loading) npLyr.replaceChildren(h("div", {}, "Loading lyrics\u2026"));
+      else if (L.failed) npLyr.replaceChildren(h("div", {}, "Couldn't load lyrics (offline?). ", h("a", { class: "sa-link", href: "#", onclick: (e) => { e.preventDefault(); loadLyrics().then(renderNp); } }, "Try again")));
       else if (!L.lines?.length) npLyr.replaceChildren(h("div", {}, "No lyrics for this track"));
       else npLyr.replaceChildren(...L.lines.map((l, i) => h("div", { "data-li": i, onclick: () => synced && S.Player.seek(+l.startTimeMs) }, l.words || "\u266A")));
     }
@@ -2520,7 +2548,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     loadHero();
     loadAudio();
     updateArt();
-    if (st.lyricTicker || st.ml.view === "lyrics" || st.npTab === "lyrics") loadLyrics().then(renderNp);
+    loadLyrics().then(renderNp); // every song: Now Playing shows LYRICS only for songs that have them
     renderNp();
     loadPlaylist().then(() => renderPlaylist(true));
     if (st.ml.special === "nowplaying") renderML();
