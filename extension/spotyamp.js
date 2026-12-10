@@ -490,6 +490,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   W.np.append(h("div", { class: "sa-tabs" }, npCoverTab, npLyrTab, h("div", { class: "sp" }), npSynced));
   const npCanvas = h("video", { class: "sa-np-canvas", loop: "", playsinline: "", preload: "auto" });
   npCanvas.muted = true;
+  document.addEventListener("visibilitychange", () => syncCanvas()); // no animation frames while hidden
   const npCover = h("div", { class: "sa-np-cover" }, npCanvas);
   const npMeta = h("div", { class: "sa-np-meta" });
   const npLyr = h("div", { class: "sa-np-lyr" });
@@ -1984,6 +1985,8 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   // Canvas (Spotify's short looping clip) when the song has one; otherwise the artist's header photo,
   // otherwise the cover. Loaded per song; the header photo is cached per artist.
   const artistHeaders = new Map();
+  // Spotify's Settings > Display > Canvas (product state "canvas-disabled")
+  const canvasOff = () => ["1", "true"].includes(String(P.ProductStateAPI?.getCachedValues?.()?.["canvas-disabled"]));
   async function loadHero() {
     const it = S.Player.data?.item;
     const uri = it?.uri;
@@ -2016,10 +2019,12 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   function syncCanvas() {
     const it = S.Player.data?.item;
     const hero = st.hero?.uri === it?.uri ? st.hero : null;
-    const want = !!hero?.canvas && st.npTab !== "lyrics" && st.mode === "classic" && st.shown.np && !st.shade.np && !document.hidden && !videoState().on;
+    const want = !!hero?.canvas && !canvasOff() && st.npTab !== "lyrics" && st.mode === "classic" && st.shown.np && !st.shade.np && !document.hidden && !videoState().on;
     if (want) {
       if (npCanvas.dataset.src !== hero.canvas) {
         npCanvas.dataset.src = hero.canvas;
+        npCanvas.pause();
+        npCanvas.style.display = "none"; // the photo shows until the new clip is ready
         loadCanvasClip(hero.canvas).catch(() => {
           if (npCanvas.dataset.src !== hero.canvas) return;
           if (st.hero?.canvas === hero.canvas) st.hero.canvas = null; // unplayable: the photo instead
@@ -2028,7 +2033,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       }
       if (npCanvas.dataset.ready === hero.canvas) {
         npCanvas.style.display = "block";
-        if (npCanvas.paused) npCanvas.play().catch(() => {});
+        // like Spotify: the loop holds still while the music is paused
+        if (!S.Player.isPlaying()) npCanvas.pause();
+        else if (npCanvas.paused) npCanvas.play().catch(() => {});
       }
     } else if (!npCanvas.paused || npCanvas.style.display !== "none") {
       npCanvas.pause();
@@ -2107,7 +2114,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   function videoState() {
     const ps = P.PlayerAPI?.getState?.();
     const sig = ps?.signals || [];
-    const blocked = ps?.restrictions?.disallowSignals?.["switch-to-video"];
+    const blocked = (ps?.restrictions?.disallowSignals?.["switch-to-video"]?.reasons?.length || 0) > 0; // { reasons: [...] }
     return { can: sig.includes("switch-to-video") && !blocked, on: sig.includes("switch-to-audio") };
   }
   async function sendSwitch(toVideo) {
@@ -2124,12 +2131,16 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       const vs = videoState();
       if (!fromSpotify) {
         if (!vs.can && !vs.on) return toast("No video for this track");
-        if (!vs.on) sendSwitch(true);
+        st.vzWant = true;
+        if (!vs.on && !st.vzPending) sendSwitch(true);
       }
     } else {
       st.vzAudio = m;
       store.set("vzMode", m);
-      if (!fromSpotify && st.vzMode === "video" && videoState().on) sendSwitch(false);
+      if (!fromSpotify && st.vzMode === "video") {
+        st.vzWant = false;
+        if (videoState().on && !st.vzPending) sendSwitch(false);
+      }
     }
     st.vzMode = m;
     st.vzBgKey = null;
@@ -2144,6 +2155,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       // still switching
     } else {
       st.vzPending = null;
+      // the user changed their mind while Spotify was switching: switch again now
+      if (st.vzWant != null && st.vzWant !== vs.on && (st.vzWant ? vs.can : vs.on)) return sendSwitch(st.vzWant);
+      st.vzWant = null;
       if (vs.on && st.vzMode !== "video") setVzMode("video", true);
       else if (!vs.on && st.vzMode === "video") setVzMode(st.vzAudio || "bars", true);
     }
