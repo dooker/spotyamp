@@ -1543,6 +1543,13 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     renderPlaylist();
   }
   function renderPlaylist(scrollToCurrent) {
+    // a rebuild during a press would remove the row under the mouse, and with it the click or double-click:
+    // wait for the button to come up (the refresh every 8 s, a song change)
+    if (st.pl.pressed) {
+      st.pl.later = { scroll: !!(st.pl.later?.scroll || scrollToCurrent) };
+      return;
+    }
+    st.pl.later = null;
     const curUri = S.Player.data?.item?.uri;
     const curUid = S.Player.data?.item?.uid;
     const frag = document.createDocumentFragment();
@@ -1565,17 +1572,30 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     }
     st.pl.rows.forEach((r, i) => frag.append(mk(r, i, i + 1, r.dim ? "dim" : "")));
     plList.replaceChildren(frag);
+    plFoot();
+    if (scrollToCurrent) plList.querySelector("[data-cur]")?.scrollIntoView({ block: "center" });
+  }
+  // footer: the playlist's title, the selected songs' time / the whole list's time
+  function plFoot() {
     const total = st.pl.rows.reduce((a, r) => a + (r.ms || 0), 0);
     const selMs = [...st.pl.sel].reduce((a, i) => a + (st.pl.rows[i]?.ms || 0), 0);
     plInfo.textContent = `${st.pl.title ? st.pl.title.toUpperCase() + "  " : ""}${fmt(selMs)}/${fmt(total)}`;
-    if (scrollToCurrent) plList.querySelector("[data-cur]")?.scrollIntoView({ block: "center" });
   }
+  // after the press: the rebuild that waited, once the click and double-click have been sent
+  const plRelease = () => {
+    if (!st.pl.pressed) return;
+    st.pl.pressed = false;
+    if (st.pl.later) setTimeout(() => st.pl.later && renderPlaylist(st.pl.later.scroll), 0);
+  };
+  addEventListener("mouseup", plRelease, true);
+  addEventListener("blur", plRelease);
   function rowIndex(e) {
     const r = e.target.closest(".sa-row");
     if (!r || r.classList.contains("hdr")) return null;
     return r.dataset.i;
   }
   plList.addEventListener("mousedown", (e) => {
+    st.pl.pressed = true;
     const i = rowIndex(e);
     if (i == null) return;
     const idx = isNaN(+i) ? i : +i;
@@ -1589,7 +1609,10 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       st.pl.sel = new Set([idx]);
       st.pl.anchor = idx;
     }
-    renderPlaylist();
+    // mark the selection on the rows as they are (like the Media Library): rebuilding them removes the row
+    // under the mouse, and the browser then sends no click or double-click
+    plList.querySelectorAll(".sa-row[data-i]").forEach((r) => r.classList.toggle("sel", st.pl.sel.has(isNaN(+r.dataset.i) ? r.dataset.i : +r.dataset.i)));
+    plFoot();
   });
   plList.addEventListener("dblclick", (e) => {
     const i = rowIndex(e);

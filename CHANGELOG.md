@@ -11,6 +11,8 @@ Builds are named by date and commit (see About SpotyAmp in the O menu); each lin
 - Fixed: double-clicking a song in the playlist editor, or right-click → **Play**, plays it again. If the
   player doesn't move to it (a list older than the playlist, a song already played on a radio), it plays on
   its own. Your Episodes and Liked Songs filtered by an artist no longer list all Liked Songs. (#17)
+- Fixed: double-clicking a song in the playlist editor plays it (the first click no longer rebuilds the
+  list under the mouse). (#19)
 - **MILKDROP** in the Visualizer: 98 MilkDrop presets through butterchurn, with random changes and blends,
   hard cuts on beats, the classic keys, preset name and song title on screen, and full screen on
   double-click. SpotyAmp Audio now also sends both channels' raw samples for it (appended to its frames,
