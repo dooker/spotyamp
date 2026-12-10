@@ -6,6 +6,10 @@ Builds are named by date and commit (see About SpotyAmp in the O menu); each lin
 
 - **About SpotyAmp** in the O menu: the build, who made it with links to GitHub, the keys, and this
   version history, with scrolling credits. `spotyamp install` / `reload` stamp the build. (#13)
+- **MILKDROP** in the Visualizer: 98 MilkDrop presets through butterchurn, with random changes and blends,
+  hard cuts on beats, the classic keys, preset name and song title on screen, and full screen on
+  double-click. SpotyAmp Audio now also sends both channels' raw samples for it (appended to its frames,
+  so older SpotyAmp versions still read them; run `spotyamp audio-on` again to update the helper). (#6)
 - Devices window (Spotify Connect) as a pop-up from a new **Playing on** bar in the main window: current
   device and its volume, other devices to switch to, Refresh, This computer, Spotify Connect or Google
   Cast per device, log a device out. The bar turns green while music plays on another device.

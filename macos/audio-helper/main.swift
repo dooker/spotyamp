@@ -7,8 +7,10 @@
 // recorded or stored: the tap only exists while SpotyAmp is connected, and only the spectrum leaves it.
 //
 // Frame (binary, little-endian Float32): [version=1, status, sampleRate, bandCount, waveCount, level,
-//   bands × bandCount (0…1), wave × waveCount (-1…1)]. status: 1 audio, 0 Spotify not found, 2 tap failed, 3 starting
-//   (macOS may be showing its permission dialog).
+//   bands × bandCount (0…1), wave × waveCount (-1…1), stereoCount, left × stereoCount, right × stereoCount (-1…1)].
+//   status: 1 audio, 0 Spotify not found, 2 tap failed, 3 starting (macOS may be showing its permission dialog).
+//   The stereo part (the last 1024 samples of each channel, for MILKDROP) is appended after what older
+//   SpotyAmp versions read, and the version stays 1, so they keep working with this helper.
 //
 // MIT License · Copyright (c) 2026 Ingmar Ross · https://github.com/dooker/spotyamp
 
@@ -23,6 +25,7 @@ let FFT_LOG2N: vDSP_Length = 11 // 2048-sample window
 let FFT_N = 1 << 11
 let BANDS = 64
 let WAVE = 128
+let STEREO = 1024 // samples per channel in each frame (version 2)
 let FPS = 60.0
 
 func log(_ s: String) {
@@ -92,7 +95,7 @@ func defaultOutputUID() -> String? {
 
 final class SpotifyTap {
     private let queue: DispatchQueue
-    private let onSamples: (UnsafePointer<Float>, Int) -> Void
+    private let onSamples: (UnsafePointer<Float>, UnsafePointer<Float>, UnsafePointer<Float>, Int) -> Void
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var aggID = AudioObjectID(kAudioObjectUnknown)
     private var procID: AudioDeviceIOProcID?
@@ -100,8 +103,10 @@ final class SpotifyTap {
     private(set) var outputUID: String?
     private(set) var sampleRate: Double = 44100
     private var mono = [Float](repeating: 0, count: 8192)
+    private var left = [Float](repeating: 0, count: 8192)
+    private var right = [Float](repeating: 0, count: 8192)
 
-    init(queue: DispatchQueue, onSamples: @escaping (UnsafePointer<Float>, Int) -> Void) {
+    init(queue: DispatchQueue, onSamples: @escaping (UnsafePointer<Float>, UnsafePointer<Float>, UnsafePointer<Float>, Int) -> Void) {
         self.queue = queue
         self.onSamples = onSamples
     }
@@ -168,17 +173,24 @@ final class SpotifyTap {
         let ch = Int(first.mNumberChannels)
         let frames = Int(first.mDataByteSize) / MemoryLayout<Float>.size / max(ch, 1)
         guard frames > 0 else { return }
-        if mono.count < frames { mono = [Float](repeating: 0, count: frames) }
-        mono.withUnsafeMutableBufferPointer { m in
-            if ch >= 2 {
-                // interleaved stereo: average L and R
-                for i in 0..<frames { m[i] = 0.5 * (p0[i * ch] + p0[i * ch + 1]) }
-            } else if abl.count >= 2, let p1 = abl[1].mData?.assumingMemoryBound(to: Float.self) {
-                for i in 0..<frames { m[i] = 0.5 * (p0[i] + p1[i]) }
-            } else {
-                for i in 0..<frames { m[i] = p0[i] }
+        if mono.count < frames {
+            mono = [Float](repeating: 0, count: frames)
+            left = [Float](repeating: 0, count: frames)
+            right = [Float](repeating: 0, count: frames)
+        }
+        if ch >= 2 {
+            // interleaved stereo
+            for i in 0..<frames { left[i] = p0[i * ch]; right[i] = p0[i * ch + 1] }
+        } else if abl.count >= 2, let p1 = abl[1].mData?.assumingMemoryBound(to: Float.self) {
+            for i in 0..<frames { left[i] = p0[i]; right[i] = p1[i] }
+        } else {
+            for i in 0..<frames { left[i] = p0[i]; right[i] = p0[i] }
+        }
+        for i in 0..<frames { mono[i] = 0.5 * (left[i] + right[i]) }
+        mono.withUnsafeBufferPointer { m in
+            left.withUnsafeBufferPointer { l in
+                right.withUnsafeBufferPointer { r in onSamples(m.baseAddress!, l.baseAddress!, r.baseAddress!, frames) }
             }
-            onSamples(m.baseAddress!, frames)
         }
     }
 
@@ -200,6 +212,9 @@ final class Analyzer {
     private let window: [Float]
     private let setup: FFTSetup
     private var smooth = [Float](repeating: 0, count: BANDS)
+    private var ringL = [Float](repeating: 0, count: STEREO)
+    private var ringR = [Float](repeating: 0, count: STEREO)
+    private var posLR = 0
 
     init() {
         window = vDSP.window(ofType: Float.self, usingSequence: .hanningDenormalized, count: FFT_N, isHalfWindow: false)
@@ -209,6 +224,25 @@ final class Analyzer {
     func reset() {
         for i in 0..<FFT_N { ring[i] = 0 }
         for b in 0..<BANDS { smooth[b] = 0 }
+        for i in 0..<STEREO { ringL[i] = 0; ringR[i] = 0 }
+    }
+
+    func pushStereo(_ l: UnsafePointer<Float>, _ r: UnsafePointer<Float>, _ n: Int) {
+        for i in 0..<n {
+            ringL[posLR] = l[i]
+            ringR[posLR] = r[i]
+            posLR = (posLR + 1) & (STEREO - 1)
+        }
+    }
+
+    /// The last STEREO samples of each channel, oldest first.
+    func stereo() -> [Float] {
+        var out = [Float](repeating: 0, count: 2 * STEREO)
+        for i in 0..<STEREO {
+            out[i] = ringL[(posLR + i) & (STEREO - 1)]
+            out[STEREO + i] = ringR[(posLR + i) & (STEREO - 1)]
+        }
+        return out
     }
 
     func push(_ p: UnsafePointer<Float>, _ n: Int) {
@@ -331,7 +365,10 @@ final class Server {
 let queue = DispatchQueue(label: "spotyamp.audio") // audio callbacks, analysis, WebSocket
 let control = DispatchQueue(label: "spotyamp.control") // creating/stopping the tap: may wait for the permission dialog
 let analyzer = Analyzer()
-let tap = SpotifyTap(queue: queue) { p, n in analyzer.push(p, n) }
+let tap = SpotifyTap(queue: queue) { m, l, r, n in
+    analyzer.push(m, n)
+    analyzer.pushStereo(l, r, n)
+}
 let server = Server(queue: queue)
 // on `queue`:
 var status: Float = 3 // 3 = starting (macOS may be asking for permission)
@@ -378,6 +415,8 @@ timer.setEventHandler {
     var out: [Float] = [1, status, Float(sampleRate), Float(BANDS), Float(WAVE), live ? f.level : 0]
     out += live ? f.bands : [Float](repeating: 0, count: BANDS)
     out += live ? f.wave : [Float](repeating: 0, count: WAVE)
+    out.append(Float(STEREO))
+    out += live ? analyzer.stereo() : [Float](repeating: 0, count: 2 * STEREO)
     server.broadcast(out.withUnsafeBufferPointer { Data(buffer: $0) })
 }
 timer.resume()

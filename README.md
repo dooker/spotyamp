@@ -26,6 +26,7 @@ equalizer-bars button in Spotify's top bar.
 - [Requirements](#requirements)
 - [Install](#install) (macOS; untested manual steps for other systems)
 - [First run on macOS](#first-run-on-macos-cannot-write-to-spotifys-application-files)
+- [MILKDROP](#milkdrop)
 - [Everyday use](#everyday-use)
 - [Update SpotyAmp](#update-spotyamp)
 - [After Spotify updates itself](#after-spotify-updates-itself)
@@ -123,15 +124,15 @@ layout** won't fix that yet; drag the windows instead). Issues with what you fin
 3. Copy the extension into Spicetify's Extensions folder:
    - macOS / Linux:
      ```bash
-     cp extension/spotyamp.js "$(spicetify path userdata)/Extensions/"
+     cp extension/spotyamp.js extension/spotyamp-milkdrop.js "$(spicetify path userdata)/Extensions/"
      ```
    - Windows (PowerShell):
      ```powershell
-     Copy-Item extension\spotyamp.js "$(spicetify path userdata)\Extensions\"
+     Copy-Item extension\spotyamp.js, extension\spotyamp-milkdrop.js "$(spicetify path userdata)\Extensions\"
      ```
 4. Turn it on and apply. SpotyAmp draws its own windows, so the theme's CSS and colours are switched off:
    ```bash
-   spicetify config extensions spotyamp.js inject_css 0 replace_colors 0
+   spicetify config extensions spotyamp.js extensions spotyamp-milkdrop.js inject_css 0 replace_colors 0
    spicetify backup apply
    ```
    If Spicetify says a backup already exists, run `spicetify apply` instead.
@@ -222,6 +223,34 @@ While it listens, macOS may show a recording indicator in the menu bar or Contro
 - **Remove the helper completely:** `spotyamp audio-off` (stops it, removes the app and the login item).
   Then remove its leftover entry in the same settings list with **−**.
 
+## MILKDROP
+
+The Visualizer's **MILKDROP** button runs MilkDrop presets (98 of them, through
+[butterchurn](https://github.com/jberg/butterchurn), a WebGL version of MilkDrop). It changes preset every
+15-20 seconds with a blend, and cuts hard on a loud beat.
+
+- **Sound:** with [SpotyAmp Audio](#real-spectrum-analyser-optional-macos-144) it reacts to the real sound
+  (both channels). Without it, or while music plays on another device, it uses Spotify's audio analysis.
+  If you installed SpotyAmp Audio before MILKDROP existed, run `spotyamp audio-on` again for stereo sound
+  (older SpotyAmp versions keep working with the new helper).
+- **Full screen:** double-click it, or Alt+Enter. Esc goes back.
+- **Keys:** click into the Visualizer first. Then Space, R and L belong to MILKDROP until you click
+  elsewhere.
+
+| Key | Does |
+|---|---|
+| Space | next preset (blended) |
+| H | next preset (hard cut) |
+| Backspace | previous preset |
+| Scroll Lock or K | lock the preset |
+| R | random order or in order |
+| L | preset list |
+| T | song title animation |
+| F1 | the key list |
+| F2 / F3 / F4 | show the song title / time / preset name |
+
+Your preset, lock, order and display choices are remembered.
+
 ## Everyday use
 
 | You want to | Do this |
@@ -240,7 +269,8 @@ While it listens, macOS may show a recording indicator in the menu bar or Contro
 cd ~/spotyamp && git pull && bin/spotyamp install
 ```
 
-By hand: copy the new `extension/spotyamp.js` into Spicetify's Extensions folder again and run
+By hand: copy the new `extension/spotyamp.js` and `extension/spotyamp-milkdrop.js` into Spicetify's Extensions
+folder again (register `spotyamp-milkdrop.js` once, as in [Install](#install) step 4) and run
 `spicetify apply`.
 
 **Which build do I have?** **O** button > **About SpotyAmp…**. SpotyAmp has no version numbers: a build is
@@ -264,7 +294,7 @@ If Spicetify reports that the backup is outdated or the Spotify version changed,
 
 - **Turn SpotyAmp off but keep Spicetify:**
   ```bash
-  spicetify config extensions spotyamp.js-
+  spicetify config extensions spotyamp.js- extensions spotyamp-milkdrop.js-
   spicetify apply
   ```
 - **Back to completely stock Spotify** (removes all Spicetify changes):
