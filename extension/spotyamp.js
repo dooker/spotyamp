@@ -591,7 +591,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   // Media Library picture: the playing track's cover is hidden while Now Playing already shows it (cover art
   // tab); shown with lyrics, without Now Playing, and always for a selected playlist / album / artist
   function syncMlArt() {
-    W.ml.classList.toggle("sa-noart", !mlArt.dataset.preview && !!st.shown.np && !st.shade.np && st.npTab !== "lyrics");
+    W.ml.classList.toggle("sa-noart", !mlArt.dataset.preview && !!st.shown.np && !st.shade.np && !npShowsLyrics());
   }
   function saveLayout() {
     store.set("layout3", st.layout);
@@ -1105,10 +1105,13 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     try {
       const id = uri.split(":")[2];
       const r = await S.CosmosAsync.get(`https://spclient.wg.spotify.com/color-lyrics/v2/track/${id}?format=json&vocalRemoval=false&market=from_token`);
-      st.lyrics = { uri, lines: r?.lyrics?.lines || [], sync: r?.lyrics?.syncType, provider: r?.lyrics?.providerDisplayName };
+      // no lyrics comes back as { code: 404 }; any other error code means the lookup itself failed
+      const failed = !!(r?.code && r.code !== 404 && !r.lyrics);
+      st.lyrics = { uri, lines: r?.lyrics?.lines || [], sync: r?.lyrics?.syncType, provider: r?.lyrics?.providerDisplayName, failed };
     } catch {
-      st.lyrics = { uri, lines: [] };
+      st.lyrics = { uri, lines: [], failed: true }; // offline or a Spotify error: not the same as "no lyrics"
     }
+    if (st.lyrics.uri !== uri) return; // the song changed while this was loading
     if (st.ml.view === "lyrics") renderML();
     renderNp();
   }
@@ -1963,6 +1966,17 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   }
 
   // ------------------------------------------------------------------ now playing window
+  // Now Playing offers LYRICS only when there is something behind it. While a new song's lyrics are still
+  // being looked up, keep the previous answer so the button doesn't flash on and off.
+  let npHasLyrics = false;
+  function lyricsAvailable() {
+    const it = S.Player.data?.item, L = st.lyrics;
+    if (!it?.uri || typeOf(it.uri) !== "track") return (npHasLyrics = false);
+    if (!L || L.uri !== it.uri || L.loading) return npHasLyrics;
+    return (npHasLyrics = !!(L.lines?.length || L.failed));
+  }
+  // the tab actually shown: the user's choice, unless the song has no lyrics (the choice is kept for the next song)
+  const npShowsLyrics = () => st.npTab === "lyrics" && lyricsAvailable();
   function setNpTab(t) {
     st.npTab = t;
     store.set("npTab", t);
@@ -1973,7 +1987,11 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   let npLyrUri = null;
   function renderNp() {
     const it = S.Player.data?.item;
-    const lyr = st.npTab === "lyrics";
+    const hasLyr = lyricsAvailable();
+    const lyr = st.npTab === "lyrics" && hasLyr;
+    npLyrTab.style.display = hasLyr ? "" : "none";
+    npSynced.style.display = hasLyr ? "" : "none";
+    syncMlArt();
     npCoverTab.querySelector(".sa-led").classList.toggle("on", !lyr);
     npLyrTab.querySelector(".sa-led").classList.toggle("on", lyr);
     npCover.style.display = lyr ? "none" : "";
@@ -2120,7 +2138,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     st.lastTrackUri = uri;
     loadAudio();
     updateArt();
-    if (st.lyricTicker || st.ml.view === "lyrics" || st.npTab === "lyrics") loadLyrics().then(renderNp);
+    loadLyrics().then(renderNp); // every song: Now Playing shows LYRICS only for songs that have them
     renderNp();
     loadPlaylist().then(() => renderPlaylist(true));
     if (st.ml.special === "nowplaying") renderML();
