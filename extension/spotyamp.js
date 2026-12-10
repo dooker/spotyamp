@@ -95,9 +95,11 @@
   box-shadow:inset 1px 1px 0 var(--bl),inset -1px -1px 0 var(--bd),0 0 0 1px #000,4px 4px 0 rgba(0,0,0,.35)}
 .sa-win.sa-off{display:none}
 /* every window is its own layer: what is inside one (the Media Library's sticky column header) never draws
-   over another window. About is a dialog, above the others; MILKDROP's window full screen above everything */
+   over another window. About is a dialog, above the other windows, and the Devices pop-up above About.
+   MILKDROP's window full screen (the fallback when real full screen isn't available) covers all windows */
 .sa-win{isolation:isolate}
 .sa-win[data-win=ab]{z-index:10}
+.sa-win[data-win=cn]{z-index:11}
 .sa-win[data-win=vz].sa-md-full{z-index:20}
 .sa-skin{position:absolute;left:0;top:0;width:275px;height:116px;zoom:var(--z);overflow:hidden}
 .sa-shaded .sa-skin{height:14px}
