@@ -8,13 +8,13 @@
 - Fixed: **This computer** in the Devices window now moves playback back to the computer.
 - Home in the Media Library: Spotify's personalised sections (Made For you, top mixes, More like…), with
   Music / All / Podcasts.
-- Pictures for playlists, albums, artists, shows, recently played and search results; the picture panel
-  shows the selected item.
+- Pictures for playlists, albums, artists, shows, recently played and search results.
 - The equalizer grays out while music plays on another device (it only affects this computer).
 - Real spectrum analyser: the optional **SpotyAmp Audio** helper (macOS 14.4+, `spotyamp audio-on`) taps the
   Spotify app's own sound and streams a live FFT and waveform to every visualizer. Falls back to the
   analysis-based spectrum while music plays on another device.
-- The Media Library picture hides while Now Playing shows the cover art, and comes back with lyrics.
+- The Media Library picture always shows the playing item's cover, whatever Now Playing shows and whatever
+  is selected in the list.
 
 ## 0.1.0 (2026-12-09)
 
