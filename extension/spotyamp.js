@@ -63,7 +63,7 @@
     shown: { eq: true, pl: true, ml: true, np: true, vz: true, ...store.get("shown", {}), cn: false },
     shade: store.get("shade", {}),
     layout: store.get("layout3", null),
-    vzMode: store.get("vzMode", "bars"),
+    vzMode: store.get("vzMode", "bars") === "video" ? "bars" : store.get("vzMode", "bars"),
     npTab: store.get("npTab", "cover"),
     audio: null,
     audioUri: null,
@@ -209,7 +209,14 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #3c3c48,0 0 0 1px #000}
 .sa-eqsl .knob::after{content:"";position:absolute;left:3px;right:3px;top:5px;height:1px;background:#555}
 .sa-np-body{position:absolute;inset:0;background:#000;box-shadow:inset 1px 1px 0 var(--bd),inset -1px -1px 0 #3a3a52;overflow:hidden;display:flex;flex-direction:column}
-.sa-np-cover{flex:1;min-height:0;background:#000 center/contain no-repeat}
+.sa-np-cover{flex:1;min-height:0;background:#000 center/contain no-repeat;position:relative}
+.sa-np-cover.hero{background-size:cover}
+.sa-fbtn.off{color:#7a7a86;cursor:default}
+.sa-fbtn.off .sa-led{opacity:.3}
+.sa-np-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
+.sa-vz-video{position:absolute;inset:0;background:#000;display:none;overflow:hidden}
+.sa-vz-video .VideoPlayer__container{width:100%!important;height:100%!important;display:grid!important;place-items:center}
+#sa-root .sa-vz-video video{width:100%!important;height:100%!important;max-height:100%!important;min-height:0!important;aspect-ratio:auto!important;object-fit:contain!important;position:static!important;transform:none!important}
 .sa-np-meta{padding:6px 10px 8px;font:bold 15px/19px Arial;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sa-np-meta div+div{font:13px/17px Arial;color:var(--g)}
 .sa-np-lyr{flex:1;overflow:auto;padding:30% 14px;font:bold 15px/24px Arial;color:#2a7a2a;text-align:center;scroll-behavior:smooth}
@@ -481,7 +488,9 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   const npLyrTab = h("div", { class: "sa-fbtn", onclick: () => setNpTab("lyrics") }, h("span", {}, h("span", { class: "sa-led" }), "LYRICS"));
   const npSynced = h("div", { class: "sa-synced", "data-tip": "Lyrics follow the song (line-synced)" }, "SYNCED");
   W.np.append(h("div", { class: "sa-tabs" }, npCoverTab, npLyrTab, h("div", { class: "sp" }), npSynced));
-  const npCover = h("div", { class: "sa-np-cover" });
+  const npCanvas = h("video", { class: "sa-np-canvas", loop: "", playsinline: "", preload: "auto" });
+  npCanvas.muted = true;
+  const npCover = h("div", { class: "sa-np-cover" }, npCanvas);
   const npMeta = h("div", { class: "sa-np-meta" });
   const npLyr = h("div", { class: "sa-np-lyr" });
   const npBody = h("div", { class: "sa-np-body" }, npCover, npMeta, npLyr);
@@ -491,11 +500,12 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   // ---------- visualizer ----------
   W.vz = h("div", { class: "sa-win sa-pwin", "data-win": "vz" });
   W.vz.append(titleBar("VISUALIZER", "vz"));
-  const vzModes = [["bars", "BARS"], ["mirror", "MIRROR"], ["scope", "SCOPE"], ["fire", "FIRE"]];
+  const vzModes = [["bars", "BARS"], ["mirror", "MIRROR"], ["scope", "SCOPE"], ["fire", "FIRE"], ["video", "VIDEO"]];
   const vzBtns = vzModes.map(([k, lab]) => h("div", { class: "sa-fbtn", "data-mode": k, onclick: () => setVzMode(k) }, h("span", {}, h("span", { class: "sa-led" }), lab)));
   W.vz.append(h("div", { class: "sa-tabs" }, ...vzBtns, h("div", { class: "sp" })));
   const vzCanvas = h("canvas", { width: 600, height: 300 });
-  W.vz.append(h("div", { class: "sa-body" }, vzCanvas), h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd", style: { justifyContent: "flex-start" } }, "SPOTIFY AUDIO ANALYSIS")), h("div", { class: "sa-grip", "data-resize": "vz" }));
+  const vzVideo = h("div", { class: "sa-vz-video" });
+  W.vz.append(h("div", { class: "sa-body" }, vzCanvas, vzVideo), h("div", { class: "sa-foot" }, h("div", { class: "sa-flcd", style: { justifyContent: "flex-start" } }, "SPOTIFY AUDIO ANALYSIS")), h("div", { class: "sa-grip", "data-resize": "vz" }));
   const vzFoot = W.vz.querySelector(".sa-foot .sa-flcd");
 
   // ---------- devices (Spotify Connect) ----------
@@ -591,7 +601,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   // Media Library picture: the playing track's cover is hidden while Now Playing already shows it (cover art
   // tab); shown with lyrics, without Now Playing, and always for a selected playlist / album / artist
   function syncMlArt() {
-    W.ml.classList.toggle("sa-noart", !mlArt.dataset.preview && !!st.shown.np && !st.shade.np && st.npTab !== "lyrics");
+    W.ml.classList.remove("sa-noart"); // the picture panel always shows (Now Playing shows Canvas or the artist instead)
   }
   function saveLayout() {
     store.set("layout3", st.layout);
@@ -1971,6 +1981,89 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     renderNp();
   }
   let npLyrUri = null;
+  // Canvas (Spotify's short looping clip) when the song has one; otherwise the artist's header photo,
+  // otherwise the cover. Loaded per song; the header photo is cached per artist.
+  const artistHeaders = new Map();
+  async function loadHero() {
+    const it = S.Player.data?.item;
+    const uri = it?.uri;
+    if (!uri || typeOf(uri) !== "track" || st.hero?.uri === uri) return;
+    const mine = { uri, canvas: null, header: null };
+    st.hero = mine;
+    const G = S.GraphQL;
+    try {
+      const c = await G.Request(G.Definitions.canvas, { trackUri: uri });
+      const cv = c?.data?.trackUnion?.canvas;
+      if (cv?.fileId && /VIDEO/i.test(cv.type || "")) mine.canvas = cv.fileId;
+      else if (cv?.url && /IMAGE|GIF/i.test(cv.type || "")) mine.header = cv.url; // a still Canvas
+    } catch {}
+    const art = it.artists?.[0]?.uri;
+    if (!mine.header && art) {
+      if (!artistHeaders.has(art)) {
+        try {
+          const a = await G.Request(G.Definitions.queryArtistOverview, { uri: art, locale: "", includePrerelease: false });
+          const src = a?.data?.artistUnion?.headerImage?.data?.sources || [];
+          artistHeaders.set(art, src.sort((x, y) => (y.maxWidth || 0) - (x.maxWidth || 0)).find((x) => (x.maxWidth || 0) <= 1920)?.url || src[0]?.url || "");
+        } catch {
+          // not cached: tried again next time
+        }
+      }
+      mine.header = artistHeaders.get(art) || null;
+    }
+    if (st.hero === mine) renderNp();
+  }
+  // the Canvas plays only while it can be seen, and stops while a music video plays
+  function syncCanvas() {
+    const it = S.Player.data?.item;
+    const hero = st.hero?.uri === it?.uri ? st.hero : null;
+    const want = !!hero?.canvas && st.npTab !== "lyrics" && st.mode === "classic" && st.shown.np && !st.shade.np && !document.hidden && !videoState().on;
+    if (want) {
+      if (npCanvas.dataset.src !== hero.canvas) {
+        npCanvas.dataset.src = hero.canvas;
+        loadCanvasClip(hero.canvas).catch(() => {
+          if (npCanvas.dataset.src !== hero.canvas) return;
+          if (st.hero?.canvas === hero.canvas) st.hero.canvas = null; // unplayable: the photo instead
+          renderNp();
+        });
+      }
+      if (npCanvas.dataset.ready === hero.canvas) {
+        npCanvas.style.display = "block";
+        if (npCanvas.paused) npCanvas.play().catch(() => {});
+      }
+    } else if (!npCanvas.paused || npCanvas.style.display !== "none") {
+      npCanvas.pause();
+      npCanvas.style.display = "none";
+    }
+  }
+  // Spotify's Canvas .mp4 is H.264, which this Spotify build can't decode (Spotify's own view uses its video
+  // pipeline). So the clip's VP9 version is fetched from Spotify's video manifest and fed to the <video>
+  // through Media Source: an init segment and two or three 4-second segments.
+  async function loadCanvasClip(fileId) {
+    const m = await S.CosmosAsync.get(`https://spclient.wg.spotify.com/manifests/v9/json/sources/${fileId}/options/supports_drm`);
+    const c = m?.contents?.[0];
+    const webm = (c?.profiles || []).filter((x) => x.file_type === "webm" && /vp9/i.test(x.video_codec || "")).sort((a, b) => a.video_width - b.video_width);
+    const pr = webm.find((x) => x.video_width >= 480) || webm[webm.length - 1];
+    if (!pr || !m.base_urls?.length || !window.MediaSource) throw new Error("no playable clip");
+    const url = (t, ts) => m.base_urls[0] + t.replace("{{profile_id}}", pr.id).replace("{{file_type}}", pr.file_type).replace("{{segment_timestamp}}", ts);
+    const parts = [url(m.initialization_template, 0)];
+    for (let ts = 0; ts * 1000 < (c.end_time_millis || 0); ts += c.segment_length || 4) parts.push(url(m.segment_template, ts));
+    const bufs = await Promise.all(parts.map(async (u) => { const res = await fetch(u); if (!res.ok) throw new Error(res.status); return res.arrayBuffer(); }));
+    if (npCanvas.dataset.src !== fileId) return; // the song changed meanwhile
+    const ms = new MediaSource();
+    const old = npCanvas.src;
+    npCanvas.src = URL.createObjectURL(ms);
+    if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+    await new Promise((res) => ms.addEventListener("sourceopen", res, { once: true }));
+    const sb = ms.addSourceBuffer('video/webm; codecs="vp9"');
+    for (const b of bufs) {
+      sb.appendBuffer(b);
+      await new Promise((res, rej) => { sb.addEventListener("updateend", res, { once: true }); sb.addEventListener("error", rej, { once: true }); });
+    }
+    ms.endOfStream();
+    if (npCanvas.dataset.src !== fileId) return;
+    npCanvas.dataset.ready = fileId;
+    syncCanvas();
+  }
   function renderNp() {
     const it = S.Player.data?.item;
     const lyr = st.npTab === "lyrics";
@@ -1979,7 +2072,11 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     npCover.style.display = lyr ? "none" : "";
     npLyr.style.display = lyr ? "" : "none";
     const u = it?.metadata?.image_xlarge_url || it?.metadata?.image_large_url || it?.metadata?.image_url || it?.images?.[0]?.url;
-    npCover.style.backgroundImage = u ? `url("${img(u)}")` : "none";
+    const hero = st.hero?.uri === it?.uri ? st.hero : null;
+    const bg = hero?.header || (u ? img(u) : "");
+    npCover.classList.toggle("hero", !!hero?.header);
+    npCover.style.backgroundImage = bg ? `url("${bg}")` : "none";
+    syncCanvas();
     npMeta.replaceChildren(h("div", {}, it?.name || "Nothing playing"), h("div", {}, artistsOf(it)));
     const L = st.lyrics;
     const synced = L && L.uri === it?.uri && L.sync === "LINE_SYNCED";
@@ -2005,20 +2102,108 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   }
 
   // ------------------------------------------------------------------ visualizer window
-  function setVzMode(m) {
+  // Music videos and video podcasts work like Spotify's "Switch to video" / "Switch to audio": the player
+  // lists the switch it offers in its state's signals, and sendSignal() makes it.
+  function videoState() {
+    const ps = P.PlayerAPI?.getState?.();
+    const sig = ps?.signals || [];
+    const blocked = ps?.restrictions?.disallowSignals?.["switch-to-video"];
+    return { can: sig.includes("switch-to-video") && !blocked, on: sig.includes("switch-to-audio") };
+  }
+  async function sendSwitch(toVideo) {
+    st.vzPending = { video: toVideo, until: Date.now() + 10000 };
+    try {
+      await P.PlayerAPI.sendSignal(toVideo ? "switch-to-video" : "switch-to-audio");
+    } catch {
+      st.vzPending = null;
+      toast(toVideo ? "Couldn't switch to video" : "Couldn't switch to audio");
+    }
+  }
+  function setVzMode(m, fromSpotify) {
+    if (m === "video") {
+      const vs = videoState();
+      if (!fromSpotify) {
+        if (!vs.can && !vs.on) return toast("No video for this track");
+        if (!vs.on) sendSwitch(true);
+      }
+    } else {
+      st.vzAudio = m;
+      store.set("vzMode", m);
+      if (!fromSpotify && st.vzMode === "video" && videoState().on) sendSwitch(false);
+    }
     st.vzMode = m;
-    store.set("vzMode", m);
+    st.vzBgKey = null;
     vzBtns.forEach((b) => b.querySelector(".sa-led").classList.toggle("on", b.dataset.mode === m));
+    syncVideo();
+  }
+  // follow Spotify: video started or stopped elsewhere (its own button, another device, the next track)
+  function syncVideo() {
+    const vs = videoState();
+    const pend = st.vzPending;
+    if (pend && Date.now() < pend.until && pend.video !== vs.on) {
+      // still switching
+    } else {
+      st.vzPending = null;
+      if (vs.on && st.vzMode !== "video") setVzMode("video", true);
+      else if (!vs.on && st.vzMode === "video") setVzMode(st.vzAudio || "bars", true);
+    }
+    const vb = vzBtns.find((b) => b.dataset.mode === "video");
+    const avail = vs.can || vs.on;
+    if (vb.classList.contains("off") === avail) {
+      vb.classList.toggle("off", !avail);
+      vb.dataset.tip = avail ? "Switch to video (like Spotify's own button)" : "No music video for this track";
+    }
+    placeVideo(vs.on && st.vzMode === "video");
+  }
+  // Spotify plays video in a <video> inside .VideoPlayer__container, which it moves between its own views
+  // (the now-playing bar, Now Playing view, or #video-player-parking-surface off-screen). While VIDEO is on
+  // and the video plays on this computer, the container is moved into the Visualizer the same way, and put
+  // back where it was when VIDEO goes off.
+  let vidHome = null;
+  function placeVideo(on) {
+    const here = !P.ConnectAPI?.state?.activeDevice || P.ConnectAPI.state.activeDevice.isLocal;
+    const show = on && here && st.mode === "classic" && st.shown.vz && !st.shade.vz;
+    const c = document.querySelector(".VideoPlayer__container");
+    vzVideo.style.display = show ? "block" : "none";
+    if (show && c && c.parentElement !== vzVideo) {
+      vidHome = c.parentElement;
+      vzVideo.append(c);
+    } else if (!show && c && c.parentElement === vzVideo) {
+      const back = vidHome?.isConnected ? vidHome : document.getElementById("video-player-parking-surface");
+      if (back) back.append(c);
+      vidHome = null;
+    }
   }
   const vzc = vzCanvas.getContext("2d");
   let vzBars = new Float32Array(64), vzPeaks = new Float32Array(64), vzFire = null;
+  // under the video (or instead of it, when the video plays on another device or is still starting)
+  function drawVideoBg(W2, H2) {
+    const d = P.ConnectAPI?.state?.activeDevice;
+    const remote = d && !d.isLocal;
+    const vs = videoState();
+    const msg = !vs.on ? "SWITCHING TO VIDEO\u2026" : remote ? "VIDEO IS PLAYING ON " + (d.name || "ANOTHER DEVICE").toUpperCase() : "";
+    const foot = remote && vs.on ? "VIDEO ON " + (d.name || "ANOTHER DEVICE").toUpperCase() : "MUSIC VIDEO  \u2014  BARS, MIRROR, SCOPE OR FIRE SWITCH TO AUDIO";
+    if (vzFoot.textContent !== foot) vzFoot.textContent = foot;
+    const key = msg + W2 + "x" + H2;
+    if (st.vzBgKey === key) return;
+    st.vzBgKey = key;
+    vzc.fillStyle = "#000";
+    vzc.fillRect(0, 0, W2, H2);
+    if (!msg) return;
+    vzc.fillStyle = "#3fbf3f";
+    vzc.font = "bold 12px 'Courier New', monospace";
+    vzc.textAlign = "center";
+    vzc.fillText(msg, W2 / 2, H2 / 2);
+    vzc.textAlign = "left";
+  }
   function drawVz() {
     if (!st.shown.vz || st.shade.vz) return;
-    const lbl = liveLabel();
-    if (vzFoot.textContent !== lbl) vzFoot.textContent = lbl;
     const r = vzCanvas.getBoundingClientRect();
     const W2 = Math.max(10, Math.round(r.width)), H2 = Math.max(10, Math.round(r.height));
     if (vzCanvas.width !== W2 || vzCanvas.height !== H2) { vzCanvas.width = W2; vzCanvas.height = H2; vzFire = null; }
+    if (st.vzMode === "video") return drawVideoBg(W2, H2);
+    const lbl = liveLabel();
+    if (vzFoot.textContent !== lbl) vzFoot.textContent = lbl;
     const playing = S.Player.isPlaying();
     const t = S.Player.getProgress() / 1000;
     const n = 48;
@@ -2118,6 +2303,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const uri = S.Player.data?.item?.uri;
     if (uri === st.lastTrackUri) return;
     st.lastTrackUri = uri;
+    loadHero();
     loadAudio();
     updateArt();
     if (st.lyricTicker || st.ml.view === "lyrics" || st.npTab === "lyrics") loadLyrics().then(renderNp);
@@ -2136,8 +2322,14 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   setInterval(() => {
     if (st.mode === "classic") loadPlaylist();
   }, 8000);
+  let vidT = 0;
   function frame(now) {
     liveTick(now);
+    if (now - vidT > 250) {
+      vidT = now;
+      syncVideo();
+      syncCanvas();
+    }
     if (st.mode === "classic") {
       drawVis();
       drawTicker(now);
