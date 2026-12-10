@@ -349,8 +349,11 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
 .sa-row img.th.round{border-radius:50%}
 .sa-link{color:var(--gold);text-decoration:underline;cursor:pointer}
 .sa-link:focus-visible{outline:1px dotted var(--gold);outline-offset:2px}
-.sa-row .pth{width:14px;height:14px;flex:none;align-self:center;object-fit:cover;background:#0c160c;margin-right:-3px}
-.sa-row .pth.sp{background:none}
+/* playlist editor covers: the Media Library's size */
+.sa-list.pl .sa-row{height:34px;align-items:center}
+.sa-list.pl .sa-row.hdr{height:26px;align-items:flex-end;padding-bottom:3px}
+.sa-row .pth{width:28px;height:28px;flex:none;align-self:center;object-fit:cover;background:#0c160c;box-shadow:0 0 0 1px #222}
+.sa-row .pth.sp{height:1px;background:none;box-shadow:none}
 .sa-row .th-ph{width:28px;height:28px;flex:none;background:#0c160c;box-shadow:0 0 0 1px #222}
 .sa-row.hdr.home{height:26px;align-items:flex-end;padding-bottom:3px;font-size:11px;border-top:none}
 .sa-ml-bar .sa-fbtn.on{background:linear-gradient(var(--btn2),var(--btn1));box-shadow:inset 1px 1px 0 #3c3c48,inset -1px -1px 0 #fff,0 0 0 1px #000}
@@ -516,7 +519,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   // ---------- playlist editor ----------
   W.pl = h("div", { class: "sa-win sa-pwin", "data-win": "pl" });
   W.pl.append(titleBar("PLAYLIST EDITOR", "pl"));
-  const plList = h("div", { class: "sa-list", tabindex: 0 });
+  const plList = h("div", { class: "sa-list pl", tabindex: 0 });
   W.pl.append(h("div", { class: "sa-body" }, plList));
   const plInfo = h("div", { class: "sa-flcd" }, "");
   W.pl.append(
