@@ -39,10 +39,30 @@ configure() {
   grep -q "^extensions.*$EXT" "$(spicetify -c)" || spicetify config extensions "$EXT" >/dev/null
 }
 
+# The build, date based: the date of the commit it is built from and the commit (with "+changes" for
+# uncommitted edits), or today's date without git. Written into the installed copy with the changelog, for
+# SpotyAmp's About window.
+stamp() {
+  local root="$HERE/.." date commit=""
+  if git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
+    date=$(git -C "$root" log -1 --format=%cd --date=format:%Y.%m.%d)
+    commit=$(git -C "$root" rev-parse --short HEAD)
+    [ -n "$(git -C "$root" status --porcelain -- extension CHANGELOG.md)" ] && commit="$commit+changes"
+  else
+    date=$(date +%Y.%m.%d)
+  fi
+  # the changelog as one JavaScript string (backslashes, quotes and tabs escaped, lines joined with \n)
+  local log=""
+  [ -f "$root/CHANGELOG.md" ] && log=$(awk '{ gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); gsub(/\t/, "  "); gsub(/\r/, ""); printf "%s\\n", $0 }' "$root/CHANGELOG.md")
+  STAMP="  const BUILD = { date: \"$date\", commit: \"$commit\", changelog: \"$log\" };" \
+    awk '/^  const BUILD = null;/ { print ENVIRON["STAMP"]; next } { print }' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
+}
+
 copy_ext() {
   [ -f "$SRC" ] || { echo "Cannot find $SRC"; exit 1; }
   mkdir -p "$(spicetify path userdata)/Extensions"
   cp "$SRC" "$(spicetify path userdata)/Extensions/$EXT"
+  stamp "$(spicetify path userdata)/Extensions/$EXT"
 }
 
 apply() {

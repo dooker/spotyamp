@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Builds are named by date and commit (see About SpotyAmp in the O menu); each line names its issue.
+
+- **About SpotyAmp** in the O menu: the build, who made it with links to GitHub, the keys, and this
+  version history, with scrolling credits. `spotyamp install` / `reload` stamp the build. (#13)
 - Devices window (Spotify Connect) as a pop-up from a new **Playing on** bar in the main window: current
   device and its volume, other devices to switch to, Refresh, This computer, Spotify Connect or Google
   Cast per device, log a device out. The bar turns green while music plays on another device.
