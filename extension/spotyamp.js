@@ -490,6 +490,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   W.np.append(h("div", { class: "sa-tabs" }, npCoverTab, npLyrTab, h("div", { class: "sp" }), npSynced));
   const npCanvas = h("video", { class: "sa-np-canvas", loop: "", playsinline: "", preload: "auto" });
   npCanvas.muted = true;
+  npCanvas.addEventListener("error", () => npCanvas.dataset.ready && canvasFailed());
   document.addEventListener("visibilitychange", () => syncCanvas()); // no animation frames while hidden
   const npCover = h("div", { class: "sa-np-cover" }, npCanvas);
   const npMeta = h("div", { class: "sa-np-meta" });
@@ -1991,17 +1992,18 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     const it = S.Player.data?.item;
     const uri = it?.uri;
     if (!uri || typeOf(uri) !== "track" || st.hero?.uri === uri) return;
-    const mine = { uri, canvas: null, header: null };
+    const mine = { uri, canvas: null, still: null, header: null };
     st.hero = mine;
     const G = S.GraphQL;
     try {
       const c = await G.Request(G.Definitions.canvas, { trackUri: uri });
       const cv = c?.data?.trackUnion?.canvas;
       if (cv?.fileId && /VIDEO/i.test(cv.type || "")) mine.canvas = cv.fileId;
-      else if (cv?.url && /IMAGE|GIF/i.test(cv.type || "")) mine.header = cv.url; // a still Canvas
+      else if (cv?.url && /IMAGE|GIF/i.test(cv.type || "")) mine.still = cv.url; // a still (or GIF) Canvas
     } catch {}
+    // the artist's photo is fetched either way: it shows when the Canvas is off or a music video plays
     const art = it.artists?.[0]?.uri;
-    if (!mine.header && art) {
+    if (art) {
       if (!artistHeaders.has(art)) {
         try {
           const a = await G.Request(G.Definitions.queryArtistOverview, { uri: art, locale: "", includePrerelease: false });
@@ -2019,10 +2021,19 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   function syncCanvas() {
     const it = S.Player.data?.item;
     const hero = st.hero?.uri === it?.uri ? st.hero : null;
+    // the picture behind: a still Canvas (unless Canvas is off or a video plays), else the artist's photo,
+    // else the cover
+    const still = hero?.still && !canvasOff() && !videoState().on ? hero.still : null;
+    const pic = still || hero?.header || "";
+    const bg = pic || npCover.dataset.cover || "";
+    const css = bg ? `url("${bg}")` : "none";
+    if (npCover.style.backgroundImage !== css) npCover.style.backgroundImage = css;
+    npCover.classList.toggle("hero", !!pic);
     const want = !!hero?.canvas && !canvasOff() && st.npTab !== "lyrics" && st.mode === "classic" && st.shown.np && !st.shade.np && !document.hidden && !videoState().on;
     if (want) {
       if (npCanvas.dataset.src !== hero.canvas) {
         npCanvas.dataset.src = hero.canvas;
+        delete npCanvas.dataset.ready; // until this clip has its first frame
         npCanvas.pause();
         npCanvas.style.display = "none"; // the photo shows until the new clip is ready
         loadCanvasClip(hero.canvas).catch(() => {
@@ -2035,7 +2046,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
         npCanvas.style.display = "block";
         // like Spotify: the loop holds still while the music is paused
         if (!S.Player.isPlaying()) npCanvas.pause();
-        else if (npCanvas.paused) npCanvas.play().catch(() => {});
+        else if (npCanvas.paused) npCanvas.play().catch((e) => e?.name !== "AbortError" && canvasFailed()); // AbortError: paused again meanwhile
       }
     } else if (!npCanvas.paused || npCanvas.style.display !== "none") {
       npCanvas.pause();
@@ -2067,9 +2078,28 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       await new Promise((res, rej) => { sb.addEventListener("updateend", res, { once: true }); sb.addEventListener("error", rej, { once: true }); });
     }
     ms.endOfStream();
+    // ready once the first frame is decoded (not just buffered); a decoding error fails this load
+    await new Promise((res, rej) => {
+      if (npCanvas.readyState >= 2) return res();
+      const done = (f) => () => { npCanvas.removeEventListener("loadeddata", ok); npCanvas.removeEventListener("error", bad); clearTimeout(t); f(); };
+      const ok = done(res), bad = done(() => rej(new Error("decode")));
+      const t = setTimeout(bad, 8000);
+      npCanvas.addEventListener("loadeddata", ok);
+      npCanvas.addEventListener("error", bad);
+    });
     if (npCanvas.dataset.src !== fileId) return;
     npCanvas.dataset.ready = fileId;
     syncCanvas();
+  }
+  // a clip that fails while playing (decoding error): the photo instead
+  function canvasFailed() {
+    const id = npCanvas.dataset.src;
+    if (!id) return;
+    npCanvas.pause();
+    npCanvas.style.display = "none";
+    delete npCanvas.dataset.ready;
+    if (st.hero?.canvas === id) st.hero.canvas = null;
+    renderNp();
   }
   function renderNp() {
     const it = S.Player.data?.item;
@@ -2079,10 +2109,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     npCover.style.display = lyr ? "none" : "";
     npLyr.style.display = lyr ? "" : "none";
     const u = it?.metadata?.image_xlarge_url || it?.metadata?.image_large_url || it?.metadata?.image_url || it?.images?.[0]?.url;
-    const hero = st.hero?.uri === it?.uri ? st.hero : null;
-    const bg = hero?.header || (u ? img(u) : "");
-    npCover.classList.toggle("hero", !!hero?.header);
-    npCover.style.backgroundImage = bg ? `url("${bg}")` : "none";
+    npCover.dataset.cover = u ? img(u) : "";
     syncCanvas();
     npMeta.replaceChildren(h("div", {}, it?.name || "Nothing playing"), h("div", {}, artistsOf(it)));
     const L = st.lyrics;
@@ -2123,6 +2150,7 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
       await P.PlayerAPI.sendSignal(toVideo ? "switch-to-video" : "switch-to-audio");
     } catch {
       st.vzPending = null;
+      st.vzWant = null; // follow Spotify's actual state; a new click tries again
       toast(toVideo ? "Couldn't switch to video" : "Couldn't switch to audio");
     }
   }
