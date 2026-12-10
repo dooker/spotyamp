@@ -1757,7 +1757,6 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
     clearTimeout(st.cnPrevT);
     st.cnPrevT = setTimeout(() => (st.cnVolPreview = null), 1500);
   }
-  // one 5% step per wheel notch or key press, counted from the last value set (not the device's lagging one)
   // n steps of 5 %, counted from the last value set (not the device's lagging one); throttled to the device
   function volStep(n) {
     if (volLocked()) return;
@@ -1766,10 +1765,16 @@ canvas.sa-px{position:absolute;image-rendering:pixelated}
   }
   // a wheel notch is one step however fast the notches come; a trackpad's many small events add up the same way
   function volWheel(e) {
+    if (!e.deltaY) return;
+    // lines or pages (a classic mouse wheel on some systems): every event is a notch, whatever its size
+    if (e.deltaMode !== 0) {
+      st.wheelAcc = 0;
+      return volStep(-Math.sign(e.deltaY));
+    }
     const now = Date.now();
     if (now - (st.wheelAt || 0) > 250) st.wheelAcc = 0;
     st.wheelAt = now;
-    const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    const d = e.deltaY;
     if (Math.abs(d) >= 40) {
       st.wheelAcc = 0; // a mouse wheel notch: exactly one step
       return volStep(-Math.sign(d));
