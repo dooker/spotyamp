@@ -83,26 +83,34 @@ Spotify remembers which one you used last and opens in it next time.
   The Microsoft Store version can't be modified. Spotify Free and Premium both work.
 - **[Spicetify](https://spicetify.app)**, a separate open-source tool that patches the Spotify desktop app
   so extensions like SpotyAmp can run in it. The steps below install it.
-- **git**, to get this repository (or download it as a ZIP from GitHub: **Code > Download ZIP**).
+- **[Homebrew](https://brew.sh)**, to install Spicetify, and **git**, to get this repository (or download it
+  as a ZIP from GitHub: **Code > Download ZIP**). The steps below install both.
 
 ## Install
 
 ### macOS (quick install)
 
-1. Install Spicetify with [Homebrew](https://brew.sh):
+1. Install [Homebrew](https://brew.sh), if `brew --version` in Terminal says `command not found`:
+   ```bash
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+   ```
+   It asks for your Mac password and installs Apple's Command Line Tools too (which include `git`). When it
+   finishes, run the commands it prints under **Next steps** (they put `brew` on your `PATH`), then open a new
+   Terminal window.
+2. Install Spicetify:
    ```bash
    brew install spicetify-cli
    ```
-2. Get SpotyAmp:
+3. Get SpotyAmp:
    ```bash
    git clone https://github.com/dooker/spotyamp.git ~/spotyamp
    ```
-3. Install it. This copies the extension into Spicetify, patches Spotify and restarts Spotify:
+4. Install it. This copies the extension into Spicetify, patches Spotify and restarts Spotify:
    ```bash
    ~/spotyamp/bin/spotyamp install
    ```
-4. If you see **"Cannot write to Spotify's application files"**, follow
-   [First run on macOS](#first-run-on-macos-cannot-write-to-spotifys-application-files), then run step 3 again.
+5. If you see **"Cannot write to Spotify's application files"**, follow
+   [First run on macOS](#first-run-on-macos-cannot-write-to-spotifys-application-files), then run step 4 again.
 
 Optional: put the `spotyamp` command on your PATH, so you can run it from any folder:
 
